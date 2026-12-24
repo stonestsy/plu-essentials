@@ -3,6 +3,7 @@ package com.plu.plugin.commands.admin;
 import com.plu.plugin.Main;
 import com.plu.plugin.managers.Msg;
 import com.plu.plugin.managers.SignManager;
+import com.plu.plugin.util.Lang;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.block.Sign;
@@ -133,10 +134,10 @@ public class CommandSignCommand implements CommandExecutor {
 
     private void writeLabel(Block block, String command) {
         if (!(block.getState() instanceof Sign sign)) return;
-        sign.getSide(Side.FRONT).setLine(0, Msg.color("&e[命令]"));
+        sign.getSide(Side.FRONT).setLine(0, Msg.color(Lang.translate("&e[命令]")));
         String line = Msg.color("&f/" + command);
         sign.getSide(Side.FRONT).setLine(1, line.length() > 15 ? line.substring(0, 15) : line);
-        sign.getSide(Side.FRONT).setLine(2, Msg.color("&7右键执行"));
+        sign.getSide(Side.FRONT).setLine(2, Msg.color(Lang.translate("&7右键执行")));
         sign.update(true);
     }
 

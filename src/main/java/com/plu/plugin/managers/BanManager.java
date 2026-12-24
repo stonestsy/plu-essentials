@@ -2,6 +2,7 @@ package com.plu.plugin.managers;
 
 import com.plu.plugin.Main;
 import com.plu.plugin.storage.DatabaseManager;
+import com.plu.plugin.util.Lang;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -139,20 +140,21 @@ public class BanManager {
             sb.append("§7时长: §c永久\n");
         }
         sb.append("§7如有疑问请联系管理员。");
-        return sb.toString();
+        return Lang.translate(sb.toString());
     }
 
     public static String formatDuration(long ms) {
-        if (ms <= 0) return "已过期";
+        if (ms <= 0) return Lang.isEnglish() ? "Expired" : "已过期";
         long s = ms / 1000;
         long days = s / 86400; s %= 86400;
         long hours = s / 3600; s %= 3600;
         long mins = s / 60; s %= 60;
+        boolean en = Lang.isEnglish();
         StringBuilder sb = new StringBuilder();
-        if (days > 0) sb.append(days).append("天");
-        if (hours > 0) sb.append(hours).append("时");
-        if (mins > 0) sb.append(mins).append("分");
-        if (sb.length() == 0) sb.append(s).append("秒");
+        if (days > 0) sb.append(days).append(en ? "d" : "天");
+        if (hours > 0) sb.append(hours).append(en ? "h" : "时");
+        if (mins > 0) sb.append(mins).append(en ? "m" : "分");
+        if (sb.length() == 0) sb.append(s).append(en ? "s" : "秒");
         return sb.toString();
     }
 }

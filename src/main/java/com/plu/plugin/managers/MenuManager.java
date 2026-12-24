@@ -4,6 +4,7 @@ import com.plu.plugin.Main;
 import com.plu.plugin.commands.user.MenuBindCommand;
 import com.plu.plugin.gui.MenuGui;
 import com.plu.plugin.util.DynamicCommandRegistry;
+import com.plu.plugin.util.Lang;
 import com.plu.plugin.util.Placeholders;
 import com.plu.plugin.util.Values;
 import org.bukkit.Bukkit;
@@ -345,7 +346,7 @@ public class MenuManager {
         if (menu == null) return false;
         if (menu.permission != null && !menu.permission.isBlank() && !player.hasPermission(menu.permission)) return false;
         int size = normalizeSize(menu.size);
-        String title = Placeholders.apply(menu.title, plugin, player);
+        String title = Lang.translate(Placeholders.apply(menu.title, plugin, player));
         MenuGui gui = new MenuGui(menu.id, title, size);
         for (MenuItem item : menu.items) {
             if (item.slot < 0 || item.slot >= size) continue;
@@ -419,8 +420,8 @@ public class MenuManager {
         ItemStack stack = new ItemStack(material, amt);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
-            if (displayName != null && !displayName.isEmpty()) meta.setDisplayName(Msg.color(displayName));
-            if (lore != null && !lore.isEmpty()) meta.setLore(lore.stream().map(Msg::color).toList());
+            if (displayName != null && !displayName.isEmpty()) meta.setDisplayName(Msg.color(Lang.translate(displayName)));
+            if (lore != null && !lore.isEmpty()) meta.setLore(lore.stream().map(l -> Msg.color(Lang.translate(l))).toList());
             applyNbt(meta, nbt);
             if (glow) meta.setEnchantmentGlintOverride(true);
             if (customModelData > 0) meta.setCustomModelData(customModelData);

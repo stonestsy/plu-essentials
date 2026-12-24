@@ -6,7 +6,7 @@
 
     <groupId>com.plu</groupId>
     <artifactId>plu-essentials</artifactId>
-    <version>3.2.0</version>
+    <version>3.3.0</version>
     <packaging>jar</packaging>
 
     <name>PluEssentials</name>

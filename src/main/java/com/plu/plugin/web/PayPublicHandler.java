@@ -3,6 +3,7 @@ package com.plu.plugin.web;
 import com.plu.plugin.Main;
 import com.plu.plugin.managers.RechargeManager;
 import com.plu.plugin.pay.WeChatPayClient;
+import com.plu.plugin.util.Lang;
 import com.sun.net.httpserver.HttpExchange;
 
 import java.io.IOException;
@@ -72,8 +73,9 @@ public class PayPublicHandler {
         }
 
         if (path.equals("/pay") || path.equals("/pay/")) {
+            String page = Lang.isEnglish() ? "/pay/index-en.html" : "/pay/index.html";
             byte[] data;
-            try (var in = getClass().getResourceAsStream("/pay/index.html")) {
+            try (var in = getClass().getResourceAsStream(page)) {
                 data = in == null ? null : in.readAllBytes();
             }
             if (data == null) {
@@ -162,13 +164,13 @@ public class PayPublicHandler {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("enabled", recharge.isEnabled());
         result.put("mock", recharge.isMock());
-        result.put("currency", plugin.getEconomyManager().currencyName());
+        result.put("currency", Lang.translate(plugin.getEconomyManager().currencyName()));
         List<Map<String, Object>> list = new ArrayList<>();
         for (RechargeManager.Package p : recharge.packages()) {
             if (!p.enabled) continue;
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", p.id);
-            m.put("name", p.name);
+            m.put("name", Lang.translate(p.name));
             m.put("priceFen", p.priceFen);
             m.put("price", p.priceFen / 100.0);
             m.put("coins", p.coins);

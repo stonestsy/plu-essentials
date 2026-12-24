@@ -1,6 +1,7 @@
 package com.plu.plugin.gui;
 
 import com.plu.plugin.managers.Msg;
+import com.plu.plugin.util.Lang;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -22,13 +23,13 @@ public final class BookGui {
         BookMeta meta = (BookMeta) book.getItemMeta();
         if (meta == null) return;
 
-        String safeTitle = Msg.color(title);
+        String safeTitle = Msg.color(Lang.translate(title));
         meta.setTitle(safeTitle.length() > 32 ? safeTitle.substring(0, 32) : safeTitle);
-        meta.setAuthor(Msg.color(author));
+        meta.setAuthor(Msg.color(Lang.translate(author)));
 
         List<String> colored = new ArrayList<>();
         for (String page : pages) {
-            String text = Msg.color(page);
+            String text = Msg.color(Lang.translate(page));
             if (text.length() > MAX_PAGE_CHARS) text = text.substring(0, MAX_PAGE_CHARS);
             colored.add(text);
         }

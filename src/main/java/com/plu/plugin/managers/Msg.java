@@ -1,5 +1,6 @@
 package com.plu.plugin.managers;
 
+import com.plu.plugin.util.Lang;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
@@ -17,15 +18,15 @@ public final class Msg {
     }
 
     public static void send(CommandSender sender, String message) {
-        sender.sendMessage(color(message));
+        sender.sendMessage(color(Lang.translate(message)));
     }
 
     public static void sendPrefixed(CommandSender sender, String prefix, String message) {
-        sender.sendMessage(color(prefix + message));
+        sender.sendMessage(color(Lang.translate(prefix + message)));
     }
 
     public static void broadcast(String message) {
-        Bukkit.broadcastMessage(color(message));
+        Bukkit.broadcastMessage(color(Lang.translate(message)));
     }
 
     public static String name(UUID uuid) {

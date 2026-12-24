@@ -1,0 +1,915 @@
+  /claim create [半径] - 在以你为中心的位置创建领地	  &e/claim create [radius] &7- Create a claim centered on you
+  /claim info - 查看所在位置领地	  &e/claim info &7- Show the claim at your location
+  /claim list - 查看你的领地	  &e/claim list &7- Show your claims
+  /claim remove <编号> - 删除领地	  &e/claim remove <id> &7- Delete a claim
+  /group add <玩家> <组名> - 玩家入组	  &e/group add <player> <group> &7- Add a player to a group
+  /group check [玩家] - 查看玩家分组与生效权限数	  &e/group check [player] &7- Show player groups and effective permission count
+  /group create <组名> [前缀] [权重] - 创建	  &e/group create <group> [prefix] [weight] &7- Create a group
+  /group delete <组名> - 删除	  &e/group delete <group> &7- Delete a group
+  /group info <组名> - 查看分组详情与权限	  &e/group info <group> &7- Show group details and permissions
+  /group list - 查看所有分组	  &e/group list &7- List all groups
+  /group perm <组名> <add|remove> <权限节点> - 增删权限	  &e/group perm <group> <add|remove> <node> &7- Add or remove permissions
+  /group prefix <组名> [前缀] - 设置前缀	  &e/group prefix <group> [prefix] &7- Set prefix
+  /group remove <玩家> <组名> - 玩家离组	  &e/group remove <player> <group> &7- Remove a player from a group
+  /group weight <组名> <权重> - 设置权重（决定主分组）	  &e/group weight <group> <weight> &7- Set weight (determines primary group)
+  /market - 打开市场界面	  &e/market &7- Open the market GUI
+  /market my - 查看我的上架	  &e/market my &7- View your listings
+  /market remove <编号> - 下架并取回	  &e/market remove <id> &7- Remove a listing and return the item
+  /market sell <价格> - 上架手持物品	  &e/market sell <price> &7- List the item in your hand
+  /redeem <兑换码> - 兑换货币	  &e/redeem <code> &7- Redeem currency
+  /redeem create <兑换码|#> <金额> [次数] [时长] - 创建	  &e/redeem create <code|#> <amount> [uses] [duration] &7- Create a code
+  /redeem delete <兑换码> - 删除	  &e/redeem delete <code> &7- Delete a code
+  /redeem list - 查看全部	  &e/redeem list &7- List all codes
+  /redeem toggle <兑换码> - 启用/停用	  &e/redeem toggle <code> &7- Enable/disable a code
+  主分组: 	  Primary group: 
+  前缀: 	  Prefix: 
+  当前状态: 	  Current status: 
+  总游戏时长: 	  Total playtime: 
+  最后在线: 	  Last online: 
+  权重: 	  Weight: 
+  权限节点 (	  Permissions (
+  权限节点: 无	  &7Permissions: &8none
+  生效权限节点: 	  Effective permissions: 
+  首次登录: 	  First login: 
+  （玩家离线，权限将在下次登录时应用）	  (Player is offline; permissions will apply on next login)
+ (10 分钟内有效)	 (valid for 10 minutes)
+ (模式: 	 (mode: 
+ (税 	 (tax 
+ - 原因: 	 - Reason: 
+ - 权重 	 &7- weight &e
+ - 金额 	 - amount 
+ /cmdsign add <命令...> - 看着告示牌创建	 &e/cmdsign add <command...> &7- Create while looking at a sign
+ /cmdsign info - 查看告示牌信息	 &e/cmdsign info &7- Show sign info
+ /cmdsign list - 列出全部命令告示牌	 &e/cmdsign list &7- List all command signs
+ /cmdsign perm <节点|none> - 设置使用权限	 &e/cmdsign perm <node|none> &7- Set the required permission
+ /cmdsign remove - 移除看着的命令告示牌	 &e/cmdsign remove &7- Remove the command sign you are looking at
+ /menu [id] - 打开菜单（默认 main）	 &e/menu [id] &7- Open a menu (default: main)
+ /menu create <id> [size] - 创建菜单	 &e/menu create <id> [size] &7- Create a menu
+ /menu delete <id> - 删除菜单	 &e/menu delete <id> &7- Delete a menu
+ /menu item <id> [玩家] - 发放菜单绑定物品	 &e/menu item <id> [player] &7- Give a menu bind item
+ /menu list - 列出可用菜单	 &e/menu list &7- List available menus
+ /menu open <id> [玩家] - 为玩家打开菜单	 &e/menu open <id> [player] &7- Open a menu for a player
+ /menu reload - 重载 menus.yml	 &e/menu reload &7- Reload menus.yml
+ /npc action <id> <command|console|menu|message> <内容> - 设置点击动作	 &e/npc action <id> <command|console|menu|message> <value> &7- Set the click action
+ /npc create <名称> [类型] - 在当前位置创建	 &e/npc create <name> [type] &7- Create at your current position
+ /npc list - 列出所有 NPC	 &e/npc list &7- List all NPCs
+ /npc remove <id> - 删除 NPC	 &e/npc remove <id> &7- Delete an NPC
+ /npc rename <id> <名称> - 重命名	 &e/npc rename <id> <name> &7- Rename an NPC
+ /npc skin <id> <玩家名> - 设置皮肤（需 Citizens）	 &e/npc skin <id> <player> &7- Set skin (requires Citizens)
+ /npc tp <id> - 传送到 NPC	 &e/npc tp <id> &7- Teleport to an NPC
+ <command|console|menu|message> <内容> 设置交互）	 <command|console|menu|message> <value> to set its interaction)
+ ? 成员会同步失去该组权限。	 ? Members will immediately lose this group's permissions.
+ ?（物品不会退回给卖家）	 ? (The item will NOT be returned to the seller)
+ [停用]	 [disabled]
+ | 使用 	 | used 
+ | 到期 	 | expires 
+ | 前缀 	 &7| prefix 
+ | 前缀: 	 | Prefix: 
+ | 剩余: 	 | Remaining: 
+ | 执行者: 	 | By: 
+ | 权限节点 	 &7| permissions &e
+ 不在白名单中。	 is not on the whitelist.
+ 不存在。	 does not exist.
+ 与现有命令冲突，已跳过。	 conflicts with an existing command; skipped.
+ 个字符。	 characters.
+ 个标签	 tags
+ 之间。	.
+ 买下，收入 	 for 
+ 从分组 	 from group 
+ 件物品。	 items.
+ 价格 	 price 
+ 元	 CNY
+ 内置经济系统已在 config.yml 中被关闭（economy.enabled: false）。 	 The built-in economy is disabled in config.yml (economy.enabled: false). 
+ 加入分组 	 to group 
+ 加入白名单。	 added to the whitelist.
+ 发货？	 ?
+ 右键持有该物品（材质与 NBT 全部匹配）打开菜单；可用 /menu item 	 Right-click while holding this item (material and NBT must match) to open the menu; get it with /menu item 
+ 名玩家。	 players.
+ 名称非法，已跳过。	 has an invalid name; skipped.
+ 失败: 	 failed: 
+ 实收 	 received 
+ 已创建，请在 menus.yml 中编辑内容。	 created. Edit its contents in menus.yml.
+ 已删除。	 deleted.
+ 已到账 (订单 	 &ahas been credited &7(order 
+ 已在白名单中。	 is already on the whitelist.
+ 已被 	 was bought by 
+ 已设置。	 set.
+ 归属: 	 owner: 
+ 打开菜单 	 -> 
+ 执行: 	 to run: 
+ 执行失败 (	 failed (
+ 支持 console: 前缀以控制台身份执行，{player}/{nick} 占位符	 &8Supports &fconsole:&7 prefix to run as console, &f{player}&7/&f{nick}&7 placeholders
+ 有效期 	 valid for 
+ 期望 	 expected 
+ 条聊天记录:	 chat messages:
+ 次数 	 uses 
+ 没有配置 commands，已跳过。	 has no commands configured; skipped.
+ 的余额: 	's balance: 
+ 的分组: 	's groups: 
+ 的前缀。	 prefix.
+ 的动作: 	 action to: 
+ 的命令告示牌？	 command sign?
+ 的封禁。	.
+ 的昵称。	's nickname.
+ 的昵称为 	 nickname to 
+ 的昵称？	 nickname?
+ 的末影箱。	's ender chest.
+ 的权重设为 	 weight to 
+ 的绑定命令 /	 bind command /
+ 的背包。	's inventory.
+ 的转账 	's transfer of 
+ 的领地，无法	's claim; you cannot 
+ 秒。	 seconds.
+ 移出白名单。	 removed from the whitelist.
+ 移除	 removed
+ 编号 #	 item #
+ 花费 	 for 
+ 范围 	 radius 
+ 范围 (	 bounds (
+ 获取；潜行时不触发。 	 ; does not trigger while sneaking. 
+ 菜单绑定物品: 	 the menu bind item: 
+ 转账 	 
+ 重复，已忽略菜单 	 is duplicated; ignored menu 
+ 重复，已跳过。	 is duplicated; skipped.
+ 重复，已跳过后者。	 is duplicated; skipped the latter.
+ 金额 	 amount 
+ 非法（仅允许小写字母、数字、_、-，最长 32 字符），已跳过。	 is invalid (lowercase letters, digits, _ and - only, max 32 chars); skipped.
+ （用 /npc action 	 (Use /npc action 
+) 面积 	) area 
+0 = 不限，默认 1	0 = unlimited, default 1
+100 = 1.00 元	100 = 1.00 CNY
+100 金币	100 Coins
+1300 金币	1300 Coins
+2. 禁止恶意 PVP 与刷屏。	2. No malicious PVP or spamming.
+3. 禁止破坏他人建筑与领地。	3. Do not grief other players' builds or claims.
+4. 禁止利用漏洞获取利益。	4. Do not exploit bugs for profit.
+5. 管理员拥有最终解释权。	5. Server staff have the final say.
+5秒后关闭	Stop in 5s
+600 金币	600 Coins
+=== 财富排行榜 ===	=== Balance leaderboard ===
+Citizens 已安装	Citizens installed
+Cron: 分 时 日 月 周	Cron: minute hour day month weekday
+IP 封禁	IP Bans
+IP 封禁列表 (	IP ban list (
+Minecraft 服务器充值	Minecraft Server Recharge
+NBT / 发放	NBT / Give
+NBT 标签	NBT tags
+NBT 标签，每行一条 key=value，如 menu=shop	NBT tags, one key=value per line, e.g. menu=shop
+NPC 不存在。	NPC does not exist.
+NPC 列表:	NPC list:
+NPC 功能已关闭。	NPC feature is disabled.
+NPC 命令:	NPC commands:
+NPC 已创建，ID: 	NPC created, ID: 
+NPC 管理	NPC Management
+PluEssentials 管理后台	PluEssentials Admin Panel
+Warp 传送点 (	Warps (
+Warp 创建成功	Warp created
+Warp 管理	Warp Management
+[命令]	[Command]
+spawn 或 console:say 你好	spawn or console:say hello
+wechatpay.private-key-path 未配置	wechatpay.private-key-path is not configured
+world,x,y,z (与玩家二选一)	world,x,y,z (or use a player)
+{"code":"FAIL","message":"订单处理失败"}	{"code":"FAIL","message":"Order processing failed"}
+{"code":"SUCCESS","message":"成功"}	{"code":"SUCCESS","message":"OK"}
+{"error":"NPC 不存在"}	{"error":"NPC does not exist"}
+{"error":"UUID 无效"}	{"error":"Invalid UUID"}
+{"error":"不是命令告示牌"}	{"error":"Not a command sign"}
+{"error":"世界不存在"}	{"error":"World does not exist"}
+{"error":"充值系统未开启"}	{"error":"Recharge system is not enabled"}
+{"error":"创建失败"}	{"error":"Creation failed"}
+{"error":"参数无效"}	{"error":"Invalid parameters"}
+{"error":"发货失败"}	{"error":"Delivery failed"}
+{"error":"名称无效（仅允许小写字母、数字、_、-，最长 32 字符）"}	{"error":"Invalid name (lowercase letters, digits, _ and - only, max 32 chars)"}
+{"error":"命令不能为空"}	{"error":"Command cannot be empty"}
+{"error":"密码错误"}	{"error":"Incorrect password"}
+{"error":"当前不是模拟支付模式"}	{"error":"Not in mock payment mode"}
+{"error":"快捷指令不存在"}	{"error":"Shortcut does not exist"}
+{"error":"快捷指令参数无效"}	{"error":"Invalid shortcut parameters"}
+{"error":"快捷指令已存在"}	{"error":"Shortcut already exists"}
+{"error":"找不到玩家"}	{"error":"Player not found"}
+{"error":"昵称过长"}	{"error":"Nickname is too long"}
+{"error":"礼包不存在"}	{"error":"Package does not exist"}
+{"error":"礼包参数无效"}	{"error":"Invalid package parameters"}
+{"error":"绑定码无效或已过期，请在游戏内重新 /charge"}	{"error":"Bind code is invalid or expired; run /charge in-game again"}
+{"error":"至少需要一条命令"}	{"error":"At least one command is required"}
+{"error":"菜单不存在"}	{"error":"Menu does not exist"}
+{"error":"菜单已存在或 id 无效"}	{"error":"Menu already exists or the id is invalid"}
+{"error":"订单不存在"}	{"error":"Order does not exist"}
+{"error":"订单不存在或已处理"}	{"error":"Order does not exist or has already been processed"}
+{"error":"该坐标不是告示牌"}	{"error":"That location is not a sign"}
+{"error":"请求格式错误"}	{"error":"Invalid request format"}
+{"error":"读取方块失败"}	{"error":"Failed to read block"}
+{"error":"需要微信授权，请重新从充值页进入"}	{"error":"WeChat authorization required; please reopen the recharge page"}
+上一页	Previous page
+上架成功: 	Listed: 
+上架时间	Listed at
+上次执行	Last run
+下一页	Next page
+下架请使用: /market remove <编号>	To remove a listing use: &e/market remove <id>
+不能查看自己的背包。	You cannot view your own inventory here.
+不能给自己转账。	You cannot pay yourself.
+不能购买自己上架的物品。	You cannot buy your own listing.
+不限	Unlimited
+世界	World
+世界列表	World list
+世界未加载: 	World not loaded: 
+世界管理	World Management
+中文昵称	Nicknames
+人工确认	Manual confirm
+仅 Citizens 玩家 NPC 可用	Only for Citizens player NPCs
+仅 material 为 PLAYER_HEAD 时生效	Only applies when material is PLAYER_HEAD
+仅内置 NPC	Built-in NPCs only
+仅玩家可以兑换。	Only players can redeem codes.
+仅玩家可使用市场。	Only players can use the market.
+仅玩家可使用注册命令。	Only players can register.
+仅玩家可使用登录命令。	Only players can use login commands.
+仅玩家可使用该命令。	This command can only be used by players.
+仅玩家可使用领地功能。	Only players can use land claims.
+仅限 a-z 0-9 _ -	a-z 0-9 _ - only
+他人	another player
+以下操作将影响整个服务器，请谨慎操作。	The following actions affect the entire server. Proceed with caution.
+仪表盘	Dashboard
+价格	Price
+价格(分)	Price (fen)
+价格: 	Price: 
+价格必须大于 0。	Price must be greater than 0.
+价格格式错误。	Invalid price format.
+传送	Teleport
+传送点 	Warp 
+位置	Location
+余额	Balance
+余额不足。当前余额: 	Insufficient balance. Current balance: 
+余额不足，需要 	Insufficient balance; need 
+作者	Author
+你上架的 	Your listing 
+你已经兑换过这个码了。	You have already redeemed this code.
+你已经注册过了，请使用 /login <密码>	You are already registered. Use &e/login <password>
+你已经登录了。	You are already logged in.
+你已被封禁！\n	You have been banned!\n
+你已达到领地数量上限 (	You have reached the claim limit (
+你没有使用菜单的权限。	You do not have permission to use this menu.
+你没有使用该告示牌的权限。	You do not have permission to use this sign.
+你没有使用该快捷指令的权限。	You do not have permission to use this shortcut.
+你没有使用该菜单项的权限。	You do not have permission to use this menu item.
+你没有修改他人昵称的权限。	You do not have permission to change other players' nicknames.
+你没有权限。	You do not have permission.
+你没有权限打开该菜单。	You do not have permission to open this menu.
+你没有查看他人余额的权限。	You do not have permission to view other players' balances.
+你没有管理权限组的权限。	You do not have permission to manage groups.
+你的 IP 已被封禁！\n原因: 	Your IP has been banned!\n§7Reason: 
+你的上架 (	Your listings (
+你的余额: 	Your balance: 
+你的充值绑定码: 	Your recharge bind code: 
+你的昵称: 	Your nickname: 
+你的领地 (	Your claims (
+你自己	You
+你还没有上架任何物品。	You have not listed any items yet.
+你还没有上架任何物品。用法: /market sell <价格>	You have no listings. Usage: &e/market sell <price>
+你还没有注册，请使用 /register <密码>	You have not registered yet. Use &e/register <password>
+你还没有领地。使用 /claim create [半径] 创建。	You have no claims yet. Use &e/claim create [radius] &7to create one.
+使用次数	Uses
+例如 100	e.g. 100
+保存	Save
+保存公告	Save news
+保存并重生	Save & respawn
+保存成功	Saved
+保存菜单	Save menu
+保存规则	Save rules
+停用	Disable
+僵尸（内置）	Zombie (built-in)
+充值已开启	Recharge enabled
+充值已开启且 wechatpay.mock=false，但微信支付商户凭据不完整，充值暂不可用	Recharge is enabled with wechatpay.mock=false, but WeChat Pay merchant credentials are incomplete; recharge is unavailable
+充值成功！	Recharge successful!
+充值未开启	Recharge disabled
+充值礼包	Recharge packages
+充值礼包:	Recharge packages:
+充值管理	Recharge Management
+充值系统未开启。	Recharge system is not enabled.
+充值订单金额不匹配: 	Recharge order amount mismatch: 
+充值订单（最近 200 条）	Recharge orders (latest 200)
+兑换失败，请稍后再试。	Redeem failed, please try again later.
+兑换成功！获得 	Redeemed successfully! Received 
+兑换码	Redeem Codes
+兑换码 (	Redeem codes (
+兑换码不存在。	Redeem code does not exist.
+兑换码列表 (	Redeem codes (
+兑换码已创建	Redeem code created
+兑换码已创建: 	Redeem code created: 
+全局快捷指令	Global shortcuts
+公告与规则	Announcements & Rules
+公告与规则（游戏内以书本形式展示）	Announcements & Rules (shown as books in-game)
+内存使用	Memory usage
+内容不能为空	Content cannot be empty
+内置权限组	Built-in groups
+内置经济	Built-in economy
+冷却	Cooldown
+冷却(秒)	Cooldown (s)
+分	m
+分组	Group
+分组: 	Group: 
+分组不存在。	Group does not exist.
+切换模式	Change mode
+创建	Create
+创建 NPC	Create NPC
+创建失败。	Create failed.
+创建失败：兑换码已存在或参数非法。	Create failed: code already exists or parameters are invalid.
+创建失败：名称非法（仅限 a-z 0-9 _ -，最长 32）或已存在。	Create failed: invalid name (a-z 0-9 _ - only, max 32 chars) or already exists.
+创建失败：该区域与其他领地重叠。	Create failed: this area overlaps another claim.
+创建时间	Created at
+创建者	Created by
+创建者: 	Creator: 
+删除	Delete
+删除 warp 	Delete warp 
+删除失败。	Delete failed.
+删除失败：分组不存在，或试图删除 default。	Delete failed: group does not exist, or you tried to delete default.
+删除菜单	Delete menu
+删除该任务?	Delete this task?
+别名	Aliases
+到期时间	Expires at
+到账货币	Coins credited
+刷新	Refresh
+前缀	Prefix
+剩余时间	Time remaining
+剩余时间: 	Time remaining: 
+加人	Add member
+动作	Action
+动作内容	Action value
+动作只能是 add 或 remove。	Action must be add or remove.
+动作类型	Action type
+动作类型只能是 command / console / menu / message。	Action type must be command / console / menu / message.
+半径必须在 1-	Radius must be between 1 and 
+半径必须是数字。	Radius must be a number.
+卖家	Seller
+卖家: 	Seller: 
+原因	Reason
+原因: 	Reason: 
+发光	Glow
+发放	Give
+发送广播	Send broadcast
+发送消息	Send message
+发送消息给 	Send message to 
+取消	Cancel
+可用	Available
+可用 /cmdsign perm <权限节点> 限制使用者。	Use /cmdsign perm <node> to restrict who can use it.
+可用传送点: 	Available warps: 
+可用次数	Uses
+可留空，支持 & 颜色代码	Optional, supports & color codes
+可选，/shortcut 列表会显示	Optional, shown in /shortcut list
+右键专属命令，每行一条；留空则使用上方命令	Right-click commands, one per line; leave empty to use the commands above
+右键命令	Right-click commands
+右键执行	Right-click
+名称	Name
+启用	Enable
+命令	Commands
+命令 / 菜单 id / 消息，支持 {player} {nick}	Command / menu id / message, supports {player} {nick}
+命令: /	Command: /
+命令别名	Command aliases
+命令告示牌	Command Signs
+命令告示牌 (	Command signs (
+命令告示牌:	Command signs:
+命令告示牌功能已关闭。	Command signs are disabled.
+命令告示牌已创建: /	Command sign created: /
+喂食	Feed
+回调 JSON 无法解析	Could not parse callback JSON
+回调密文无法解析	Could not parse callback ciphertext
+回调缺少 resource	Callback is missing resource
+在线	Online
+在线: 	Online: 
+在线: {online}/{max}  世界: {world}  余额: {balance}	Online: &a{online}&7/&a{max}  &7World: &a{world}  &7Balance: &a{balance}
+在线已登录	Online (logged in)
+在线未登录	Online (not logged in)
+在线玩家	Online players
+在线玩家 (	Online players (
+在线玩家名 (以其位置创建)	Online player name (creates at their position)
+坐标	Coordinates
+增加	Add
+多个用逗号分隔，如 m2, main	Comma-separated, e.g. m2, main
+多个用逗号或空格分隔，如 st, cd	Comma- or space-separated, e.g. st, cd
+夜晚	Night
+天	d
+天气	Weather
+头颅玩家	Skull owner
+如 100 金币	e.g. 100 Coins
+如 1d, 2h, 30m, 留空=永久	e.g. 1d, 2h, 30m; empty = permanent
+如 7d、12h，留空或 0 = 永久	e.g. 7d, 12h; empty or 0 = permanent
+如 UI_BUTTON_CLICK	e.g. UI_BUTTON_CLICK
+如 UI_BUTTON_CLICK（留空无音效）	e.g. UI_BUTTON_CLICK (empty = no sound)
+如 m，玩家输入 /m 触发	e.g. m; players run /m
+如 p100，仅英文数字	e.g. p100, letters and digits only
+如 plu.fly 或 -plu.god（前缀 - 表示否定）	e.g. plu.fly or -plu.god (prefix - negates)
+如 shop，输入 /shop 直接打开此菜单	e.g. shop; running /shop opens this menu
+如: 0 12 * * * (每天12点)	e.g. 0 12 * * * (daily at 12:00)
+如: say 每日重启提醒	e.g. say Daily restart reminder
+如有疑问请联系管理员。	Contact an administrator if you have questions.
+定时任务	Scheduled Tasks
+定时任务 (	Scheduled tasks (
+密码错误	Incorrect password
+密码错误。	Incorrect password.
+密码长度 4-32 位，请牢记。	Password must be 4-32 characters. Remember it!
+密码长度必须在 4-32 位之间。	Password length must be 4-32 characters.
+封禁	Ban
+封禁 	Ban 
+封禁 IP	Ban IP
+封禁列表 (	Ban list (
+封禁原因 (留空默认)	Ban reason (empty for default)
+封禁成功	Banned
+封禁管理	Ban Management
+左键专属命令，每行一条；留空则使用上方命令	Left-click commands, one per line; leave empty to use the commands above
+左键命令	Left-click commands
+已下架 #	Removed listing #
+已临时封禁 	Temp-banned 
+已为 	Set 
+已从 	Removed from 
+已传送。	Teleported.
+已传送到 	Teleported to 
+已保存	Saved
+已停止	Stopped
+已停用	Disabled
+已停用 	Disabled 
+已关闭	Disabled
+已创建	Created
+已创建分组 	Created group 
+已删除	Deleted
+已删除 NPC 	Deleted NPC 
+已删除兑换码 	Deleted redeem code 
+已删除分组 	Deleted group 
+已删除领地 #	Deleted claim #
+已加入分组	Added to group
+已加载	Loaded
+已发货	Delivered
+已发送关闭指令	Stop command sent
+已发送重载指令	Reload command sent
+已向 	Paid 
+已启用	Enabled
+已启用 	Enabled 
+已喂食 	Fed 
+已安装插件 (	Installed plugins (
+已封禁 	Banned 
+已封禁 IP 	IP banned: 
+已将 	Set 
+已应用皮肤（Citizens）。	Skin applied (Citizens).
+已强制 	Forced 
+已执行	Executed
+已支付	Paid
+已更新	Updated
+已治疗 	Healed 
+已添加	Added
+已清除	Cleared
+已清除 	Cleared 
+已清除你的昵称。	Your nickname has been cleared.
+已移除	Removed
+已移除该命令告示牌。	Command sign removed.
+已给予 	Gave 
+已解封	Unbanned
+已解封 IP 	IP unbanned: 
+已解除 	Unbanned 
+已设置 	Set 
+已设置 NPC 	Set NPC 
+已设置权限: 	Permission set: 
+已过期	Expired
+已重命名。	Renamed.
+广播已发送	Broadcast sent
+广播消息	Broadcast message
+延迟	Ping
+归属玩家	Owner
+当前为模拟支付模式（未配置微信商户凭据）。	Mock payment mode is active (WeChat merchant credentials not configured).
+当前位置不属于任何领地。使用 /claim create [半径] 圈地。	You are not standing in any claim. Use &e/claim create [radius] &7to claim land.
+当前没有 IP 封禁记录。	There are no IP bans.
+当前没有 NPC。	There are no NPCs.
+当前没有你可用权限的快捷指令。	There are no shortcuts available to you.
+当前没有兑换码。	There are no redeem codes.
+当前没有可用的快捷指令。	There are no available shortcuts.
+当前没有命令告示牌。	There are no command signs.
+当前没有封禁记录。	There are no active bans.
+待支付	Pending
+微信 JSAPI	WeChat JSAPI
+微信 OAuth 失败: 	WeChat OAuth failed: 
+微信 OAuth 返回无法解析	Could not parse WeChat OAuth response
+微信下单失败: 	WeChat order failed: 
+微信下单返回无法解析	Could not parse WeChat order response
+微信支付 HTTP 	WeChat Pay HTTP 
+微信支付回调签名校验失败	WeChat Pay callback signature verification failed
+快捷指令	Shortcuts
+快捷指令 	Shortcut 
+快捷指令 /	Shortcut /
+快捷指令:	Shortcuts:
+快捷指令不存在: 	Shortcut does not exist: 
+快捷指令会直接注册为命令（如 /m）；命令每行一条，玩家身份直接写命令，console: 前缀以控制台身份执行；支持 {player}、{nick} 占位符。	Shortcuts are registered directly as commands (e.g. /m). One command per line; plain commands run as the player, console: prefix runs as console; supports {player} and {nick} placeholders.
+快捷指令功能已关闭。	Shortcut feature is disabled.
+快捷指令名称 /	Shortcut name /
+快捷指令已重载。	Shortcuts reloaded.
+快捷指令执行过于频繁，已暂停（可能存在循环调用）	Shortcuts are executing too frequently; paused (possible loop)
+成员	Members
+我的上架	My listings
+我的余额	My Balance
+或坐标	or coordinates
+所在玩家	Player
+打开 	Open 
+打开子菜单	Open submenu
+打开菜单	Open menu
+打开菜单 	Opened menu 
+打开菜单所需权限，留空只需 plu.menu	Permission required to open, empty = plu.menu only
+打开音效	Open sound
+扣款失败。	Payment failed.
+扣除	Deduct
+执行	Run
+执行者	Banned by
+执行者: 	Banned by: 
+找不到属于你的该编号领地。	No claim with that ID belongs to you.
+找不到玩家: 	Player not found: 
+找不到该上架记录。	Listing not found.
+找不到该玩家。	Player not found.
+指令	Command
+指令名	Command name
+按玩家名或消息过滤	Filter by player name or message
+控制台	Console
+控制台执行命令	Run command as console
+控制台用法: /menu item <菜单id> <玩家>	Console usage: /menu item <menu-id> <player>
+控制台用法: /menu open <菜单id> <玩家>	Console usage: /menu open <menu-id> <player>
+控制台请使用 /nick <玩家> <昵称>。	Console: use /nick <player> <nickname>.
+描述	Description
+提示	Notice
+插件	Plugins
+插件管理	Plugin Management
+操作	Actions
+操作失败：分组不存在，或节点无变化。	Operation failed: group does not exist or nothing changed.
+操作容器	use containers
+操作成功	Operation successful
+支持 & 颜色代码	Supports & color codes
+收到 	Received 
+放置方块	place blocks
+数字越大优先级越高	Higher number = higher priority
+数量	Amount
+新增 Warp	New Warp
+新增任务	New task
+新增封禁	New ban
+新建	New
+新建兑换码	New redeem code
+新建分组	New group
+新建快捷指令	New shortcut
+新建礼包	New package
+新建菜单	New menu
+无	None
+无效的时长格式，例如: 1d, 2h, 30m, 1w	Invalid duration format, e.g. 1d, 2h, 30m, 1w
+无法获取 CommandMap，快捷指令未注册。	Could not access CommandMap; shortcuts were not registered.
+无法获取 CommandMap，菜单绑定命令未注册。	Could not access CommandMap; menu bind commands were not registered.
+无法连接到服务器	Could not connect to the server
+无法连接到服务器，请确认后台服务已启动	Could not connect to the server. Make sure the backend is running.
+无（所有人可用）	None (everyone can use)
+时	h
+时长	Duration
+时长: 永久\n	Duration: §cPermanent\n
+时长格式错误，例如: 7d, 12h, 0=永久	Invalid duration format, e.g. 7d, 12h, 0=permanent
+时间	Time
+昵称	Nickname
+昵称不能为空。	Nickname cannot be empty.
+昵称功能已关闭。	Nickname feature is disabled.
+昵称只影响聊天/TAB/计分板显示，不改变真实登录名。玩家也可用 /nick 自行设置。	Nicknames only affect chat/TAB/scoreboard display and do not change the real login name. Players can set their own with /nick.
+昵称已更新为 	Nickname updated to 
+昵称过长，最多 	Nickname is too long, maximum 
+晴	Clear
+暂无 NPC，可在游戏内 /npc create 创建	No NPCs yet. Create one in-game with /npc create
+暂无中文昵称	No nicknames set
+暂无公告。	No announcements yet.
+暂无命令告示牌，可在游戏内 /cmdsign add 创建	No command signs yet. Create one in-game with /cmdsign add
+暂无快捷指令，点击右上角新建，或编辑 shortcuts.yml	No shortcuts yet. Click New in the top right or edit shortcuts.yml
+暂无排行数据。	No ranking data available.
+暂无权限节点	No permission nodes
+暂无菜单	No menus yet
+暂无规则。	No rules yet.
+最近 	Last 
+有效时长	Valid duration
+服务器信息	Server info
+服务器公告	Server Announcements
+服务器已启用白名单，您不在白名单中。	This server has whitelist enabled and you are not on it.
+服务器控制	Server Control
+服务器管理后台	Server Admin Panel
+服务器管理组	Server Staff
+服务器菜单	Server Menu
+服务器规则	Server Rules
+服务器规则\n1. 禁止作弊与使用外挂。	Server Rules\n&r1. No cheating or hacks.
+未安装	Not installed
+未执行	Never
+未检测到 Citizens，将使用村民代替玩家皮肤 NPC。	Citizens not detected; using a villager instead of a player-skin NPC.
+未知子命令，输入 /group 查看帮助。	Unknown subcommand. Run &e/group &cfor help.
+未知操作。	Unknown action.
+未知物品	Unknown item
+未说明	Not specified
+本服务器仅允许英文数字用户名。	This server only allows alphanumeric usernames.
+权重	Weight
+权重必须是整数。	Weight must be an integer.
+权限	Permissions
+权限: 	Permission: 
+权限组	Groups
+权限组 (	Groups (
+权限节点	Permission nodes
+权限节点 - 	Permissions - 
+材料	Material
+材质，如 COMPASS	Material, e.g. COMPASS
+村民（内置）	Villager (built-in)
+查看金币余额	View your coin balance
+查询	Search
+标题	Title
+检测到快捷指令循环或嵌套过深，已停止执行: 	Shortcut loop or excessive nesting detected; stopped: 
+槽位	Slot
+模型数据	Custom model data
+模式	Gamemode
+模拟支付	Mock payment
+次数 0=不限（默认 1）；时长如 7d、1h，0 或留空=永久；# 为随机生成	Uses 0=unlimited (default 1); duration e.g. 7d, 1h, 0 or empty=permanent; # generates a random code
+次数必须是整数。	Uses must be an integer.
+欢迎来到服务器！	Welcome to the server!
+正在查看 	Viewing 
+每个玩家最多上架 	Each player can list at most 
+每行 9 格，9-54	9 slots per row, 9-54
+每行一条	One per line
+每行一条 key=value，如 menu_item=shop_key；键可写 namespace:key	One key=value per line, e.g. menu_item=shop_key; keys may use namespace:key
+每行一条，如：\nmenu main\nconsole: say 欢迎 {player}	One per line, e.g.:\nmenu main\nconsole: say welcome {player}
+每行一条；console: 前缀为控制台执行	One per line; console: prefix runs as console
+每行内容对应书本的一页，支持 & 颜色代码	Each line is one book page, supports & color codes
+每行内容对应书本的一页，支持 & 颜色代码（如 &6金色）	Each line is one book page, supports & color codes (e.g. &6gold)
+永久	Permanent
+没有可用的传送点。	There are no warps available.
+没有找到该玩家的记录。	No records found for that player.
+没有聊天记录。	No chat records found.
+治疗	Heal
+注册失败。	Registration failed.
+注册快捷指令 /	Registered shortcut /
+注册成功，已自动登录！	Registered successfully and logged in!
+注册菜单绑定命令 /	Registered menu bind command /
+消息	Message
+添加	Add
+添加到白名单	Add to whitelist
+添加命令告示牌	Add command sign
+添加失败：分组不存在，或玩家已在该组。	Add failed: group does not exist, or the player is already in it.
+添加成员 - 	Add member - 
+添加玩家	Add player
+添加菜单项	Add menu item
+清空	Clear
+清除	Clear
+点击传送到出生点	Teleport to spawn
+点击动作	Click action
+点击发放	Give on click
+点击后关闭	Close after click
+点击时把该物品（含 NBT）发给玩家	Give this item (with NBT) to the player on click
+点击购买	Click to buy
+点击音效	Click sound
+烈焰人（内置）	Blaze (built-in)
+版本	Version
+物品	Item
+物品名称，支持 & 颜色	Item name, supports & colors
+物品描述，每行一条（可选）	Item lore, one line each (optional)
+状态	Status
+玩家	Player
+玩家不在线: 	Player is not online: 
+玩家不在线。	Player is not online.
+玩家信息: 	Player info: 
+玩家名	Player name
+玩家名（支持离线玩家）	Player name (offline players supported)
+玩家市场	Player Market
+玩家市场 (	Player Market (
+玩家市场上架 (	Market listings (
+玩家执行命令	Run command as player
+玩家皮肤（需 Citizens）	Player skin (requires Citizens)
+玩家管理	Player Management
+玩家背包	Player inventory
+环境	Environment
+生命/饥饿	Health / Hunger
+用法: /claim remove <编号>	Usage: /claim remove <id>
+用法: /cmdsign add <命令...>	Usage: /cmdsign add <command...>
+用法: /cmdsign perm <权限节点|none>	Usage: /cmdsign perm <node|none>
+用法: /group add <玩家> <组名>	Usage: /group add <player> <group>
+用法: /group check <玩家>	Usage: /group check <player>
+用法: /group create <组名> [前缀] [权重]	Usage: /group create <group> [prefix] [weight]
+用法: /group delete <组名>	Usage: /group delete <group>
+用法: /group info <组名>	Usage: /group info <group>
+用法: /group perm <组名> <add|remove> <权限节点>	Usage: /group perm <group> <add|remove> <node>
+用法: /group prefix <组名> [前缀，留空清除]	Usage: /group prefix <group> [prefix, leave empty to clear]
+用法: /group remove <玩家> <组名>	Usage: /group remove <player> <group>
+用法: /group weight <组名> <权重>	Usage: /group weight <group> <weight>
+用法: /login <密码>	Usage: /login <password>
+用法: /market remove <编号>	Usage: /market remove <id>
+用法: /market sell <价格>（手上物品将被上架）	Usage: /market sell <price> (lists the item in your hand)
+用法: /menu create <id> [size]	Usage: /menu create <id> [size]
+用法: /menu item <菜单id> [玩家]	Usage: /menu item <menu-id> [player]
+用法: /menu open <菜单id> [玩家]	Usage: /menu open <menu-id> [player]
+用法: /nick <昵称> | /nick reset | /nick <玩家> <昵称>	Usage: /nick <nickname> | /nick reset | /nick <player> <nickname>
+用法: /npc action <id> <command|console|menu|message> <内容...>	Usage: /npc action <id> <command|console|menu|message> <value...>
+用法: /npc create <名称> [villager|armor_stand|zombie|skeleton|blaze|player]	Usage: /npc create <name> [villager|armor_stand|zombie|skeleton|blaze|player]
+用法: /npc remove <id>	Usage: /npc remove <id>
+用法: /npc rename <id> <名称...>	Usage: /npc rename <id> <name...>
+用法: /npc skin <id> <正版玩家名>（仅 Citizens）	Usage: /npc skin <id> <premium player name> (Citizens only)
+用法: /npc tp <id>	Usage: /npc tp <id>
+用法: /pay <玩家> <金额>	Usage: /pay <player> <amount>
+用法: /redeem create <兑换码|#> <金额> [次数] [时长]	Usage: /redeem create <code|#> <amount> [uses] [duration]
+用法: /redeem delete <兑换码>	Usage: /redeem delete <code>
+用法: /redeem toggle <兑换码>	Usage: /redeem toggle <code>
+用法: /register <密码>（4-32 位）	Usage: /register <password> (4-32 characters)
+留空则只需 plu.shortcut（默认所有人可用）	Empty = only plu.shortcut required (available to everyone by default)
+留空或填 # 随机生成	Leave empty or use # for random
+留空所有人可用	Empty = available to everyone
+留空表示清除昵称	Empty clears the nickname
+登 录	Log In
+登录前只能使用 /login 或 /register。	Before logging in you can only use /login or /register.
+登录前无法聊天。	You cannot chat before logging in.
+登录失败	Login failed
+登录已失效，请重新登录	Session expired, please log in again
+登录成功，欢迎回来！	Login successful, welcome back!
+登录系统已启用	Login system enabled
+登录系统未启用	Login system disabled
+登录系统未启用。	Login system is not enabled.
+登录账号	Accounts
+登录账号 (	Accounts (
+白名单	Whitelist
+白名单 (	Whitelist (
+白名单已关闭	Whitelist disabled
+白名单已关闭。	Whitelist disabled.
+白名单已启用	Whitelist enabled
+白名单已启用。	Whitelist enabled.
+白名单管理 (	Whitelist (
+白天	Day
+皮肤	Skin
+皮肤功能需要安装 Citizens。	Skins require Citizens to be installed.
+皮肤玩家名	Skin player name
+盔甲架（内置）	Armor Stand (built-in)
+真实玩家名	Real player name
+真实登录名，支持中文	Real login name, Chinese supported
+短命令	Short command
+破坏方块	break blocks
+确定	OK
+确定关闭服务器?	Stop the server?
+确定删除 NPC 	Delete NPC 
+确定删除上架 #	Delete listing #
+确定删除兑换码 	Delete redeem code 
+确定删除分组 	Delete group 
+确定删除快捷指令 /	Delete shortcut /
+确定删除礼包 	Delete package 
+确定删除菜单 	Delete menu 
+确定删除领地 #	Delete claim #
+确定清除 	Clear 
+确定移除 	Remove 
+确定移除坐标 	Remove command sign at 
+确定解封 	Unban 
+确定解封?	Unban this player?
+确定重载服务器? 可能造成卡顿。	Reload the server? This may cause lag.
+确认到账	Confirm payment
+确认已收到款项并为订单 	Confirm payment received and deliver order 
+礼包	Package
+礼包不可用	Package is unavailable
+神	God
+禁用	Disable
+离线	Offline
+私聊	PM
+私钥文件不存在: 	Private key file does not exist: 
+私钥解析失败（需要 PKCS#8 PEM）: 	Failed to parse private key (PKCS#8 PEM required): 
+秒	s
+移除	Remove
+移除失败：分组不存在，或玩家不在该组。	Remove failed: group does not exist, or the player is not in it.
+立即关闭	Stop now
+立即执行	Run now
+第一条规则	First rule
+第一页内容\n第二页内容	Page one content\nPage two content
+等级	Level
+管理员	Administrator
+类型	Type
+经济管理（内置）	Economy Management (built-in)
+经济系统	Economy
+经济系统不可用	Economy unavailable
+经济系统不可用。	Economy is unavailable.
+经济系统不可用，无法购买。	Economy is unavailable; cannot purchase.
+经济系统已关闭（config.yml 的 economy.enabled）。	Economy is disabled (economy.enabled in config.yml).
+经济系统已关闭（config.yml 的 economy.enabled），市场暂不可用。	Economy is disabled (economy.enabled in config.yml); the market is unavailable.
+经济系统已关闭（economy.enabled）	Economy disabled (economy.enabled)
+经济系统正常	Economy active
+绑定物品	Bound item
+编号	ID
+编号: #	ID: #
+编号格式错误。	Invalid ID format.
+编辑	Edit
+编辑 NPC	Edit NPC
+编辑任务	Edit task
+编辑分组	Edit group
+编辑快捷指令	Edit shortcut
+编辑礼包	Edit package
+编辑菜单项	Edit menu item
+编辑：	Editing: 
+缺少微信支付签名头	Missing WeChat Pay signature headers
+聊天记录	Chat Log
+聊天记录 (	Chat log (
+联动插件状态	Integration status
+背包	Inventory
+背包已满，无法取回物品。	Your inventory is full; cannot return the item.
+背包已满，请先腾出空间。	Your inventory is full; please free some space.
+自定义菜单	Custom Menus
+自定义菜单已关闭。	Custom menus are disabled.
+至少填写一条命令	Enter at least one command
+节点	Node
+英文数字，如 shop	Letters and digits, e.g. shop
+范围	Range
+菜单	Menu
+菜单 	Menu 
+菜单 NBT 写入失败 (	Failed to write menu NBT (
+菜单 NBT 键无效已跳过: 	Invalid menu NBT key skipped: 
+菜单 id	Menu id
+菜单: 	Menu: 
+菜单不存在: 	Menu does not exist: 
+菜单不存在。	Menu does not exist.
+菜单不存在或无权打开: 	Menu does not exist or you do not have permission: 
+菜单列表	Menus
+菜单命令:	Menu commands:
+菜单已删除。	Menu deleted.
+菜单已存在或 id 非法。	Menu already exists or the id is invalid.
+菜单已重载。	Menus reloaded.
+菜单绑定命令 /	Menu bind command /
+菜单项	Menu items
+行数	Rows
+行走	Walk
+解封	Unban
+警告	Warning
+订单号	Order No.
+订单未生成预支付号	Order did not generate a prepay ID
+设置	Set
+设置中文昵称	Set nickname
+设置昵称	Set nickname
+该 IP 未被封禁。	That IP is not banned.
+该兑换码已被停用。	This redeem code is disabled.
+该兑换码已被用完。	This redeem code has been fully used.
+该兑换码已过期。	This redeem code has expired.
+该命令只能由玩家使用。	This command can only be used by players.
+该快捷指令冷却中，还需 	This shortcut is on cooldown for another 
+该玩家不在线。	That player is not online.
+该玩家未被封禁。	That player is not banned.
+该菜单未配置绑定物品（需设置 bind.item 的材质或 NBT）。	This menu has no bound item (configure bind.item material or NBT).
+说明	Description
+请先注册: /register <密码>	Please register first: &f/register <password>
+请先登录！使用 /login <密码> 或 /register <密码>	Please log in first! Use &e/login <password> &cor &e/register <password>
+请在微信中打开: 	Open in WeChat: 
+请在游戏内使用。	Please run this command in-game.
+请在游戏内使用，或指定玩家名。	Use this in-game, or specify a player name.
+请在游戏内创建 NPC。	Please create NPCs in-game.
+请填写 ID	Please enter an ID
+请填写 ID 与名称	Please enter an ID and name
+请填写名称	Please enter a name
+请填写命令	Please enter a command
+请填写完整	Please fill in all fields
+请填写指令名	Please enter a command name
+请填写玩家名	Please enter a player name
+请手持要上架的物品。	Hold the item you want to list.
+请指定玩家	Please specify a player
+请指定玩家名	Please specify a player name
+请求失败	Request failed
+请登录: /login <密码>	Please log in: &f/login <password>
+请看着一个告示牌。	Look at a sign.
+请看着一个告示牌（6 格内）。	Look at a sign within 6 blocks.
+请输入 IP	Please enter an IP
+请输入分组名称	Please enter a group name
+请输入名称	Please enter a name
+请输入权限节点	Please enter a permission node
+请输入玩家名	Please enter a player name
+请输入玩家名或坐标	Please enter a player name or coordinates
+请输入管理密码	Please enter the admin password
+请输入金额	Please enter an amount
+请选择或创建一个菜单	Select or create a menu
+请遵守服务器规则，祝游戏愉快。	Please follow the server rules and have fun.
+货币	Currency
+购买成功: 	Purchased: 
+输入 /rules 查看详细规则。	Type &e/rules &7to view the full rules.
+输入命令 (无需 / 前缀)	Enter a command (no / prefix needed)
+输入广播内容 (支持 & 颜色码)	Enter broadcast message (supports & color codes)
+输入游戏模式 (survival/creative/adventure/spectator)	Enter gamemode (survival/creative/adventure/spectator)
+输入管理密码	Enter admin password
+输入绑定码后选择礼包并支付即可。	Enter the bind code, choose a package and pay.
+运行中	Running
+运行时间	Uptime
+这不是你上架的物品。	This is not your listing.
+这个告示牌不是命令告示牌。	This sign is not a command sign.
+这里属于 	This land belongs to 
+违反服务器规则	Violation of server rules
+退出登录	Log out
+速度必须是数字	Speed must be a number
+速度设为 	Speed set to 
+重载	Reload
+重载服务器 (reload)	Reload server (reload)
+金币	Coins
+金额	Amount
+金额必须大于 0。	Amount must be greater than 0.
+金额必须是数字。	Amount must be a number.
+金额格式错误。	Invalid amount format.
+金额超出允许范围	Amount is out of the allowed range
+阅读服务器规则	Read the server rules
+隐身	Vanish
+难度	Difficulty
+雨	Rain
+雷	Thunder
+面积	Area
+领地 #	Claim #
+领地列表 (	Claims (
+领地创建成功 #	Claim created #
+领地管理	Claim Management
+领地系统	Land claims
+飞行	Fly
+骷髅（内置）	Skeleton (built-in)
+（无）	(none)
+（未设置，显示真实名）	(not set, showing real name)
+，原因: 	, reason: 
+，时长: 	, duration: 
+，物品已退回背包。	; the item was returned to your inventory.

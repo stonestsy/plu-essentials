@@ -1,6 +1,7 @@
 package com.plu.plugin.managers;
 
 import com.plu.plugin.Main;
+import com.plu.plugin.util.Lang;
 import com.plu.plugin.util.Placeholders;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -33,8 +34,8 @@ public class TabManager {
         String footer = plugin.getConfig().getString("tab.footer",
                 "&7在线: &a{online}&7/&a{max}  &7世界: &a{world}  &7余额: &a{balance}");
 
-        header = apply(header, player);
-        footer = apply(footer, player);
+        header = Lang.translate(apply(header, player));
+        footer = Lang.translate(apply(footer, player));
 
         try {
             player.setPlayerListHeaderFooter(Msg.color(header), Msg.color(footer));

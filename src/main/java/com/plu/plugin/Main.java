@@ -11,6 +11,7 @@ import com.plu.plugin.listeners.NpcListener;
 import com.plu.plugin.listeners.PlayerListener;
 import com.plu.plugin.managers.*;
 import com.plu.plugin.storage.DatabaseManager;
+import com.plu.plugin.util.Lang;
 import com.plu.plugin.web.WebServer;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -56,6 +57,7 @@ public final class Main extends JavaPlugin {
         instance = this;
         enableTime = System.currentTimeMillis();
         saveDefaultConfig();
+        Lang.load(this);
 
         // Database (MySQL) - must be before managers that use it
         this.databaseManager = new DatabaseManager(this);
@@ -229,6 +231,7 @@ public final class Main extends JavaPlugin {
 
     public void reload() {
         reloadConfig();
+        Lang.load(this);
         homeManager.load();
         kitManager.load();
         spawnManager.load();

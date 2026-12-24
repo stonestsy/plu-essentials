@@ -3,6 +3,10 @@
 # Prefix used in plugin messages
 prefix: "&7[&bPluEssentials&7] "
 
+# Language: zh = Chinese, en = English
+# 插件语言：zh = 中文，en = English（游戏内消息 / 菜单 / 快捷指令 / Web 管理后台 / 充值页）
+language: zh
+
 # Web Admin Panel
 web:
   enabled: true

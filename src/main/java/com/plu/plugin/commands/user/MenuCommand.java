@@ -3,6 +3,7 @@ package com.plu.plugin.commands.user;
 import com.plu.plugin.Main;
 import com.plu.plugin.managers.MenuManager;
 import com.plu.plugin.managers.Msg;
+import com.plu.plugin.util.Lang;
 import com.plu.plugin.util.Values;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
@@ -68,7 +69,9 @@ public class MenuCommand implements CommandExecutor {
             if (!plugin.getMenuManager().open(target, args[1])) {
                 Msg.send(sender, plugin.getPrefix() + "&c菜单不存在或无权打开: " + args[1]);
             } else if (target != sender) {
-                Msg.send(sender, plugin.getPrefix() + "&a已为 &e" + target.getName() + " &a打开菜单 &e" + args[1]);
+                Msg.send(sender, Lang.pick(
+                        plugin.getPrefix() + "&a已为 &e" + target.getName() + " &a打开菜单 &e" + args[1],
+                        plugin.getPrefix() + "&aOpened menu &e" + args[1] + " &afor &e" + target.getName()));
             }
             return true;
         }

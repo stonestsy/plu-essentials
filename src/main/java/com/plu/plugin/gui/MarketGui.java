@@ -2,6 +2,7 @@ package com.plu.plugin.gui;
 
 import com.plu.plugin.Main;
 import com.plu.plugin.managers.MarketManager;
+import com.plu.plugin.util.Lang;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -35,7 +36,7 @@ public class MarketGui implements InventoryHolder {
         int to = Math.min(from + PAGE_SIZE, all.size());
         if (from < to) pageEntries.addAll(all.subList(from, to));
 
-        this.inventory = Bukkit.createInventory(this, 54, "§8玩家市场 §7(" + (this.page + 1) + "/" + totalPages + ")");
+        this.inventory = Bukkit.createInventory(this, 54, Lang.translate("§8玩家市场 §7(" + (this.page + 1) + "/" + totalPages + ")"));
         render();
     }
 
@@ -46,9 +47,9 @@ public class MarketGui implements InventoryHolder {
         for (int i = PAGE_SIZE; i < 54; i++) {
             inventory.setItem(i, filler());
         }
-        if (page > 0) inventory.setItem(SLOT_PREV, nav(Material.ARROW, "§a上一页"));
-        inventory.setItem(SLOT_MY, nav(Material.BOOK, "§b我的上架"));
-        if (page < totalPages - 1) inventory.setItem(SLOT_NEXT, nav(Material.ARROW, "§a下一页"));
+        if (page > 0) inventory.setItem(SLOT_PREV, nav(Material.ARROW, Lang.translate("§a上一页")));
+        inventory.setItem(SLOT_MY, nav(Material.BOOK, Lang.translate("§b我的上架")));
+        if (page < totalPages - 1) inventory.setItem(SLOT_NEXT, nav(Material.ARROW, Lang.translate("§a下一页")));
     }
 
     private ItemStack display(MarketManager.Entry entry) {
@@ -57,10 +58,10 @@ public class MarketGui implements InventoryHolder {
         if (meta != null) {
             List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
             lore.add("");
-            lore.add("§7卖家: §f" + entry.sellerName);
-            lore.add("§7价格: §e" + String.format("%.2f", entry.price));
-            lore.add("§7编号: §8#" + entry.id);
-            lore.add("§a点击购买");
+            lore.add(Lang.translate("§7卖家: §f" + entry.sellerName));
+            lore.add(Lang.translate("§7价格: §e" + String.format("%.2f", entry.price)));
+            lore.add(Lang.translate("§7编号: §8#" + entry.id));
+            lore.add(Lang.translate("§a点击购买"));
             meta.setLore(lore);
             display.setItemMeta(meta);
         }

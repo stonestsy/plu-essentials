@@ -2,6 +2,7 @@ package com.plu.plugin.commands.admin;
 
 import com.plu.plugin.Main;
 import com.plu.plugin.managers.Msg;
+import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -21,7 +22,7 @@ public class BroadcastCommand implements CommandExecutor {
             return true;
         }
         String message = String.join(" ", args);
-        Msg.broadcast("&6[&cBroadcast&6] &r" + message);
+        Bukkit.broadcastMessage(Msg.color("&6[&cBroadcast&6] &r" + message));
         return true;
     }
 }

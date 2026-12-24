@@ -2,6 +2,7 @@ package com.plu.plugin.commands.admin;
 
 import com.plu.plugin.Main;
 import com.plu.plugin.managers.Msg;
+import com.plu.plugin.util.Lang;
 import com.plu.plugin.util.PlayerResolver;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -26,7 +27,7 @@ public class WhitelistCommand implements CommandExecutor {
                 // kick non-whitelisted players
                 for (org.bukkit.entity.Player p : Bukkit.getOnlinePlayers()) {
                     if (!plugin.getWhitelistManager().isWhitelisted(p.getUniqueId())) {
-                        p.kickPlayer("§c服务器已启用白名单，您不在白名单中。");
+                        p.kickPlayer(Lang.translate("§c服务器已启用白名单，您不在白名单中。"));
                     }
                 }
             }
@@ -38,7 +39,9 @@ public class WhitelistCommand implements CommandExecutor {
                 if (args.length < 2) { Msg.send(sender, plugin.getPrefix() + "&c请指定玩家名"); return true; }
                 OfflinePlayer op = PlayerResolver.byName(args[1]);
                 if (plugin.getWhitelistManager().add(op.getUniqueId(), op.getName())) {
-                    Msg.send(sender, plugin.getPrefix() + "&a已将 &e" + args[1] + " &a加入白名单。");
+                    Msg.send(sender, Lang.pick(
+                            plugin.getPrefix() + "&a已将 &e" + args[1] + " &a加入白名单。",
+                            plugin.getPrefix() + "&aAdded &e" + args[1] + " &ato the whitelist."));
                 } else {
                     Msg.send(sender, plugin.getPrefix() + "&e" + args[1] + " &c已在白名单中。");
                 }
@@ -47,7 +50,9 @@ public class WhitelistCommand implements CommandExecutor {
                 if (args.length < 2) { Msg.send(sender, plugin.getPrefix() + "&c请指定玩家名"); return true; }
                 OfflinePlayer op = PlayerResolver.byName(args[1]);
                 if (plugin.getWhitelistManager().remove(op.getUniqueId())) {
-                    Msg.send(sender, plugin.getPrefix() + "&a已将 &e" + args[1] + " &a移出白名单。");
+                    Msg.send(sender, Lang.pick(
+                            plugin.getPrefix() + "&a已将 &e" + args[1] + " &a移出白名单。",
+                            plugin.getPrefix() + "&aRemoved &e" + args[1] + " &afrom the whitelist."));
                 } else {
                     Msg.send(sender, plugin.getPrefix() + "&e" + args[1] + " &c不在白名单中。");
                 }

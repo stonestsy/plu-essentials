@@ -3,6 +3,7 @@ package com.plu.plugin.commands.admin;
 import com.plu.plugin.Main;
 import com.plu.plugin.managers.GroupManager;
 import com.plu.plugin.managers.Msg;
+import com.plu.plugin.util.Lang;
 import com.plu.plugin.util.PlayerResolver;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -165,9 +166,12 @@ public class GroupCommand implements CommandExecutor {
             Msg.send(sender, plugin.getPrefix() + "&c操作失败：分组不存在，或节点无变化。");
             return;
         }
-        Msg.send(sender, plugin.getPrefix() + (action.equals("add") ? "&a已为 " : "&c已从 ")
-                + "&e" + group.toLowerCase() + " &7" + (action.equals("add") ? "添加" : "移除")
-                + " &f" + perm);
+        boolean add = action.equals("add");
+        Msg.send(sender, Lang.pick(
+                plugin.getPrefix() + (add ? "&a已为 " : "&c已从 ") + "&e" + group.toLowerCase()
+                        + " &7" + (add ? "添加" : "移除") + " &f" + perm,
+                plugin.getPrefix() + (add ? "&aAdded permission &f" + perm + " &ato group &e"
+                        : "&cRemoved permission &f" + perm + " &cfrom group &e") + group.toLowerCase()));
     }
 
     private void addPlayer(CommandSender sender, GroupManager gm, String[] args) {
@@ -182,7 +186,9 @@ public class GroupCommand implements CommandExecutor {
             Msg.send(sender, plugin.getPrefix() + "&c添加失败：分组不存在，或玩家已在该组。");
             return;
         }
-        Msg.send(sender, plugin.getPrefix() + "&a已将 &e" + args[1] + " &a加入分组 &e" + args[2].toLowerCase());
+        Msg.send(sender, Lang.pick(
+                plugin.getPrefix() + "&a已将 &e" + args[1] + " &a加入分组 &e" + args[2].toLowerCase(),
+                plugin.getPrefix() + "&aAdded &e" + args[1] + " &ato group &e" + args[2].toLowerCase()));
     }
 
     private void removePlayer(CommandSender sender, GroupManager gm, String[] args) {
@@ -197,7 +203,9 @@ public class GroupCommand implements CommandExecutor {
             Msg.send(sender, plugin.getPrefix() + "&c移除失败：分组不存在，或玩家不在该组。");
             return;
         }
-        Msg.send(sender, plugin.getPrefix() + "&a已将 &e" + args[1] + " &a从分组 &e" + args[2].toLowerCase() + " &a移除");
+        Msg.send(sender, Lang.pick(
+                plugin.getPrefix() + "&a已将 &e" + args[1] + " &a从分组 &e" + args[2].toLowerCase() + " &a移除",
+                plugin.getPrefix() + "&aRemoved &e" + args[1] + " &afrom group &e" + args[2].toLowerCase()));
     }
 
     private void check(CommandSender sender, GroupManager gm, String[] args) {

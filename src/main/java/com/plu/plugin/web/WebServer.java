@@ -1,14 +1,19 @@
 package com.plu.plugin.web;
 
 import com.plu.plugin.Main;
+import com.plu.plugin.util.Lang;
 
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 
 import com.sun.net.httpserver.HttpExchange;
@@ -28,6 +33,7 @@ public class WebServer {
     private final ConsoleBuffer consoleBuffer;
     private final TpsTracker tpsTracker;
     private final PayPublicHandler payHandler;
+    private final Map<String, byte[]> assetCache = new ConcurrentHashMap<>();
 
     public WebServer(Main plugin) {
         this.plugin = plugin;
@@ -69,6 +75,7 @@ public class WebServer {
 
     public void reload() {
         auth.reload();
+        assetCache.clear();
     }
 
     /** Serves the SPA frontend and dispatches /api/* to the router. */
@@ -102,7 +109,8 @@ public class WebServer {
             // 防止 ../ 路径穿越读取目录外的文件
             if ((f.equals(baseDir) || f.getPath().startsWith(baseDir.getPath() + File.separator))
                     && f.exists() && f.isFile()) {
-                byte[] data = java.nio.file.Files.readAllBytes(f.toPath());
+                byte[] data = Files.readAllBytes(f.toPath());
+                if (Lang.isEnglish()) data = translateExternal(f, data);
                 exchange.getResponseHeaders().set("Content-Type", contentType(f.getName()));
                 exchange.sendResponseHeaders(200, data.length);
                 try (OutputStream os = exchange.getResponseBody()) { os.write(data); }
@@ -111,7 +119,8 @@ public class WebServer {
             // SPA fallback to index.html
             File idx = new File(baseDir, "index.html");
             if (idx.exists() && idx.isFile()) {
-                byte[] data = java.nio.file.Files.readAllBytes(idx.toPath());
+                byte[] data = Files.readAllBytes(idx.toPath());
+                if (Lang.isEnglish()) data = translateExternal(idx, data);
                 exchange.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
                 exchange.sendResponseHeaders(200, data.length);
                 try (OutputStream os = exchange.getResponseBody()) { os.write(data); }
@@ -123,15 +132,62 @@ public class WebServer {
         byte[] data = readResource(resource);
         if (data == null) {
             // SPA fallback
-            data = readResource("/web/index.html");
+            resource = "/web/index.html";
+            data = readResource(resource);
         }
         if (data == null) {
             sendJson(exchange, 404, "{\"error\":\"Not found\"}");
             return;
         }
+        if (Lang.isEnglish()) data = translateAsset(resource, data);
         exchange.getResponseHeaders().set("Content-Type", contentType(resource));
         exchange.sendResponseHeaders(200, data.length);
         try (OutputStream os = exchange.getResponseBody()) { os.write(data); }
+    }
+
+    /** 英文模式下翻译内嵌前端资源（JS 字符串字面量 / HTML 文本），结果按资源路径缓存。 */
+    private byte[] translateAsset(String resource, byte[] data) {
+        byte[] cached = assetCache.get(resource);
+        if (cached != null) return cached;
+        byte[] result = translateBytes(resource, data);
+        assetCache.put(resource, result);
+        return result;
+    }
+
+    private byte[] translateExternal(File file, byte[] data) {
+        String key = "ext:" + file.getAbsolutePath() + ":" + file.lastModified() + ":" + data.length;
+        byte[] cached = assetCache.get(key);
+        if (cached != null) return cached;
+        byte[] result = translateBytes(file.getName(), data);
+        assetCache.put(key, result);
+        return result;
+    }
+
+    private byte[] translateBytes(String name, byte[] data) {
+        String lower = name.toLowerCase();
+        if (lower.endsWith(".js")) {
+            String source = new String(data, StandardCharsets.UTF_8);
+            return Lang.translateJs(source).getBytes(StandardCharsets.UTF_8);
+        }
+        if (lower.endsWith(".html")) {
+            String html = new String(data, StandardCharsets.UTF_8);
+            html = Lang.translatePlain(html);
+            html = injectLanguageScript(html);
+            return html.getBytes(StandardCharsets.UTF_8);
+        }
+        return data;
+    }
+
+    /** 向 HTML 注入前端语言标记，供 Vue 应用切换 Element Plus 等组件语言。 */
+    private String injectLanguageScript(String html) {
+        if (html.contains("__PLU_LANG__")) return html;
+        String script = "<script>window.__PLU_LANG__=\"en\";</script>";
+        String out = html.replaceFirst("(?i)<head>", "<head>\n  " + script);
+        if (!out.contains("__PLU_LANG__")) {
+            out = script + "\n" + out;
+        }
+        out = out.replace("lang=\"zh-CN\"", "lang=\"en\"");
+        return out;
     }
 
     private String contentType(String name) {
@@ -148,7 +204,7 @@ public class WebServer {
     }
 
     private byte[] readResource(String path) {
-        try (var in = getClass().getResourceAsStream(path)) {
+        try (InputStream in = getClass().getResourceAsStream(path)) {
             if (in == null) return null;
             return in.readAllBytes();
         } catch (IOException e) {
@@ -157,6 +213,9 @@ public class WebServer {
     }
 
     public static void sendJson(HttpExchange exchange, int code, String json) throws IOException {
+        if (Lang.isEnglish() && json != null && json.startsWith("{\"error\":") && json.endsWith("}")) {
+            json = Lang.translate(json);
+        }
         byte[] data = json.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
         exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");

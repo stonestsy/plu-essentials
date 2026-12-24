@@ -3,6 +3,7 @@ package com.plu.plugin.listeners;
 import com.plu.plugin.Main;
 import com.plu.plugin.commands.admin.InvseeCommand;
 import com.plu.plugin.managers.Msg;
+import com.plu.plugin.util.Lang;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -31,7 +32,7 @@ public class PlayerListener implements Listener {
         if (!plugin.getConfig().getBoolean("compat.allow-non-ascii-names", true)
                 && !isAscii(player.getName())) {
             event.setResult(PlayerLoginEvent.Result.KICK_OTHER);
-            event.setKickMessage("§c本服务器仅允许英文数字用户名。");
+            event.setKickMessage(Lang.translate("§c本服务器仅允许英文数字用户名。"));
             return;
         }
 
@@ -41,7 +42,7 @@ public class PlayerListener implements Listener {
             Object[] ban = plugin.getIpBanManager().getBan(ip);
             String reason = ban != null ? (String) ban[0] : "违反服务器规则";
             event.setResult(PlayerLoginEvent.Result.KICK_BANNED);
-            event.setKickMessage("§c你的 IP 已被封禁！\n§7原因: §f" + reason);
+            event.setKickMessage(Lang.translate("§c你的 IP 已被封禁！\n§7原因: §f" + reason));
             return;
         }
 
@@ -60,7 +61,7 @@ public class PlayerListener implements Listener {
         if (plugin.getWhitelistManager().isEnabled()
                 && !plugin.getWhitelistManager().isWhitelisted(player.getUniqueId())) {
             event.setResult(PlayerLoginEvent.Result.KICK_WHITELIST);
-            event.setKickMessage("§c服务器已启用白名单，您不在白名单中。");
+            event.setKickMessage(Lang.translate("§c服务器已启用白名单，您不在白名单中。"));
         }
     }
 
