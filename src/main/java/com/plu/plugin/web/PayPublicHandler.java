@@ -126,6 +126,10 @@ public class PayPublicHandler {
                 return;
             }
             if (path.equals("/api/pay/public/mock-confirm") && method.equals("POST")) {
+                if (!recharge.isEnabled()) {
+                    WebServer.sendJson(exchange, 503, "{\"error\":\"充值系统未开启\"}");
+                    return;
+                }
                 if (!recharge.isMock()) {
                     WebServer.sendJson(exchange, 403, "{\"error\":\"当前不是模拟支付模式\"}");
                     return;

@@ -53,7 +53,7 @@ public class RedeemManager {
         this.file = new File(plugin.getDataFolder(), "redeem.yml");
     }
 
-    public void load() {
+    public synchronized void load() {
         codes.clear();
         usedKeys.clear();
         if (db.isEnabled()) {
@@ -92,7 +92,7 @@ public class RedeemManager {
         usedKeys.addAll(data.getStringList("uses"));
     }
 
-    private void save() {
+    private synchronized void save() {
         if (db.isEnabled()) return;
         if (data == null) data = new YamlConfiguration();
         List<Map<String, Object>> list = new ArrayList<>();
@@ -114,7 +114,7 @@ public class RedeemManager {
     }
 
     /** 创建兑换码；code 传 "#" 时自动生成 8 位随机码。返回 null 表示已存在或参数非法。 */
-    public Code create(String code, double amount, int maxUses, long expires, String creator) {
+    public synchronized Code create(String code, double amount, int maxUses, long expires, String creator) {
         if (amount <= 0) return null;
         String key = "#".equals(code) ? generateCode() : code.trim().toUpperCase(Locale.ROOT);
         if (key.isEmpty() || codes.containsKey(key)) return null;
@@ -149,7 +149,7 @@ public class RedeemManager {
         return UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase(Locale.ROOT);
     }
 
-    public boolean delete(String code) {
+    public synchronized boolean delete(String code) {
         String key = code.trim().toUpperCase(Locale.ROOT);
         if (codes.remove(key) == null) return false;
         if (db.isEnabled()) {
@@ -165,7 +165,7 @@ public class RedeemManager {
     }
 
     /** 切换启用状态，返回切换后的状态；码不存在返回 null。 */
-    public Boolean toggle(String code) {
+    public synchronized Boolean toggle(String code) {
         Code c = codes.get(code.trim().toUpperCase(Locale.ROOT));
         if (c == null) return null;
         c.enabled = !c.enabled;
@@ -184,14 +184,14 @@ public class RedeemManager {
         return codes.get(code.trim().toUpperCase(Locale.ROOT));
     }
 
-    public List<Code> getAll() {
+    public synchronized List<Code> getAll() {
         return new ArrayList<>(codes.values());
     }
 
-    public int size() { return codes.size(); }
+    public synchronized int size() { return codes.size(); }
 
     /** 玩家兑换。 */
-    public Result redeem(Player player, String rawCode) {
+    public synchronized Result redeem(Player player, String rawCode) {
         if (!plugin.getEconomyManager().available()) return Result.NO_ECONOMY;
 
         String key = rawCode.trim().toUpperCase(Locale.ROOT);
@@ -227,7 +227,7 @@ public class RedeemManager {
     }
 
     /** 该玩家是否兑换过指定码。 */
-    public boolean hasUsed(String code, UUID uuid) {
+    public synchronized boolean hasUsed(String code, UUID uuid) {
         return usedKeys.contains(code.trim().toUpperCase(Locale.ROOT) + ":" + uuid);
     }
 }

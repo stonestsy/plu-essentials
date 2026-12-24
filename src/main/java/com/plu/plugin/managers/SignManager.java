@@ -47,7 +47,7 @@ public class SignManager {
         return loc.getWorld().getName() + ":" + loc.getBlockX() + ":" + loc.getBlockY() + ":" + loc.getBlockZ();
     }
 
-    public void load() {
+    public synchronized void load() {
         signs.clear();
         if (db.isEnabled()) {
             try {
@@ -90,7 +90,7 @@ public class SignManager {
         }
     }
 
-    public void save() {
+    public synchronized void save() {
         if (db.isEnabled()) return;
         YamlConfiguration data = new YamlConfiguration();
         for (Map.Entry<String, SignEntry> entry : signs.entrySet()) {
@@ -112,11 +112,11 @@ public class SignManager {
         }
     }
 
-    public SignEntry get(Location loc) {
-        return signs.get(key(loc));
+    public synchronized SignEntry get(Location loc) {
+        return loc == null || loc.getWorld() == null ? null : signs.get(key(loc));
     }
 
-    public void add(Location loc, String command, String permission, String creator) {
+    public synchronized void add(Location loc, String command, String permission, String creator) {
         SignEntry e = new SignEntry();
         e.world = loc.getWorld().getName();
         e.x = loc.getBlockX();
@@ -131,13 +131,15 @@ public class SignManager {
     }
 
     /** 更新已有告示牌配置（权限等）并持久化。 */
-    public void update(SignEntry entry) {
+    public synchronized void update(SignEntry entry) {
         if (entry == null) return;
         signs.put(entry.world + ":" + entry.x + ":" + entry.y + ":" + entry.z, entry);
         persist(entry, true);
     }
 
-    public boolean remove(Location loc) {        String key = key(loc);
+    public synchronized boolean remove(Location loc) {
+        if (loc == null || loc.getWorld() == null) return false;
+        String key = key(loc);
         SignEntry removed = signs.remove(key);
         if (removed == null) return false;
         if (db.isEnabled()) {
@@ -153,7 +155,7 @@ public class SignManager {
         return true;
     }
 
-    public List<SignEntry> all() {
+    public synchronized List<SignEntry> all() {
         return new ArrayList<>(signs.values());
     }
 

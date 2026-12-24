@@ -23,22 +23,23 @@ public class NpcListener implements Listener {
     @EventHandler
     public void onInteract(PlayerInteractEntityEvent event) {
         if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
-        handle(event.getPlayer(), event.getRightClicked());
+        if (handle(event.getPlayer(), event.getRightClicked())) event.setCancelled(true);
     }
 
     @EventHandler
     public void onInteractAt(PlayerInteractAtEntityEvent event) {
         if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
-        handle(event.getPlayer(), event.getRightClicked());
+        if (handle(event.getPlayer(), event.getRightClicked())) event.setCancelled(true);
     }
 
-    private void handle(Player player, org.bukkit.entity.Entity entity) {
+    private boolean handle(Player player, org.bukkit.entity.Entity entity) {
         NpcManager.Npc npc = plugin.getNpcManager().findByEntity(entity);
-        if (npc == null) return;
+        if (npc == null) return false;
         long now = System.currentTimeMillis();
         Long last = cooldown.get(player.getUniqueId());
-        if (last != null && now - last < 300L) return;
+        if (last != null && now - last < 300L) return true;
         cooldown.put(player.getUniqueId(), now);
         plugin.getNpcManager().interact(player, npc);
+        return true;
     }
 }

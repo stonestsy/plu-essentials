@@ -80,13 +80,17 @@ public class NicknameManager {
         }
     }
 
-    public void save() {
+    public synchronized void save() {
         if (db.isEnabled()) return;
         YamlConfiguration data = new YamlConfiguration();
-        for (Map.Entry<UUID, String> e : nicknames.entrySet()) {
-            String key = e.getKey().toString();
-            data.set(key + ".name", names.getOrDefault(e.getKey(), ""));
-            data.set(key + ".nick", e.getValue());
+        // 同时保存已知真实名（即使没有昵称），便于重启后按中文游戏名解析玩家
+        java.util.Set<UUID> uuids = new java.util.LinkedHashSet<>(names.keySet());
+        uuids.addAll(nicknames.keySet());
+        for (UUID uuid : uuids) {
+            String key = uuid.toString();
+            data.set(key + ".name", names.getOrDefault(uuid, ""));
+            String nick = nicknames.get(uuid);
+            if (nick != null && !nick.isEmpty()) data.set(key + ".nick", nick);
         }
         try {
             data.save(file);
@@ -149,8 +153,21 @@ public class NicknameManager {
         String colored = Msg.color(nick);
         player.setDisplayName(colored);
         try {
-            player.setPlayerListName(colored.length() > 16 ? colored.substring(0, 16) : colored);
+            player.setPlayerListName(truncateColored(colored, 16));
         } catch (IllegalArgumentException ignored) {}
+    }
+
+    /** 截断到最多 max 个字符（含颜色代码），不留下残缺的 § 颜色标记。 */
+    private static String truncateColored(String text, int max) {
+        if (text == null || text.length() <= max) return text == null ? "" : text;
+        String cut = text.substring(0, max);
+        // 去掉被截断的颜色/格式标记（末尾孤立的 §）
+        while (cut.endsWith("§")) cut = cut.substring(0, cut.length() - 1);
+        // 不拆分代理对（emoji 等）
+        if (!cut.isEmpty() && Character.isHighSurrogate(cut.charAt(cut.length() - 1))) {
+            cut = cut.substring(0, cut.length() - 1);
+        }
+        return cut;
     }
 
     /** 按名字（含中文）查找 UUID，先查本插件记录，再回退 Bukkit。 */

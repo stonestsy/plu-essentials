@@ -68,7 +68,7 @@ public class EconomyManager {
 
     // ---------------- 生命周期 ----------------
 
-    public void load() {
+    public synchronized void load() {
         flush(); // 重载前先落盘，避免丢失未保存的改动
         balances.clear();
         dirty = false;
@@ -97,7 +97,7 @@ public class EconomyManager {
     }
 
     /** 把内存改动写入磁盘（YAML 模式由定时任务与关服时调用）。 */
-    public void flush() {
+    public synchronized void flush() {
         if (db.isEnabled() || !dirty || data == null) return;
         try {
             data.save(file);

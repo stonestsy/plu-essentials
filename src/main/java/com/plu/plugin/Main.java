@@ -245,6 +245,10 @@ public final class Main extends JavaPlugin {
         npcManager.spawnAll();
         signManager.load();
         rechargeManager.load();
+        // 重载后把最新昵称重新套用到在线玩家
+        for (org.bukkit.entity.Player player : Bukkit.getOnlinePlayers()) {
+            nicknameManager.apply(player);
+        }
         tabManager.start();
         if (webServer != null) webServer.reload();
     }

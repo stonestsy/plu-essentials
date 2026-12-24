@@ -21,7 +21,7 @@ public class DatabaseManager {
         this.plugin = plugin;
     }
 
-    public boolean connect() {
+    public synchronized boolean connect() {
         if (!plugin.getConfig().getBoolean("database.enabled", false)) {
             plugin.getLogger().info("Database disabled, using YAML storage.");
             return false;
@@ -48,7 +48,7 @@ public class DatabaseManager {
         }
     }
 
-    public void disconnect() {
+    public synchronized void disconnect() {
         if (connection != null) {
             try { connection.close(); } catch (SQLException ignored) {}
             connection = null;
@@ -59,7 +59,7 @@ public class DatabaseManager {
     public boolean isEnabled() { return enabled; }
     public String getPrefix() { return prefix; }
 
-    public Connection getConnection() throws SQLException {
+    public synchronized Connection getConnection() throws SQLException {
         if (connection == null || connection.isClosed()) {
             connect();
         }
@@ -210,14 +210,14 @@ public class DatabaseManager {
         }
     }
 
-    public int update(String sql, Object... params) throws SQLException {
+    public synchronized int update(String sql, Object... params) throws SQLException {
         try (PreparedStatement ps = getConnection().prepareStatement(sql)) {
             for (int i = 0; i < params.length; i++) ps.setObject(i + 1, params[i]);
             return ps.executeUpdate();
         }
     }
 
-    public List<Object[]> query(String sql, Object... params) throws SQLException {
+    public synchronized List<Object[]> query(String sql, Object... params) throws SQLException {
         try (PreparedStatement ps = getConnection().prepareStatement(sql)) {
             for (int i = 0; i < params.length; i++) ps.setObject(i + 1, params[i]);
             try (ResultSet rs = ps.executeQuery()) {

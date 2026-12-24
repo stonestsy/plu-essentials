@@ -60,6 +60,7 @@ public class NickCommand implements CommandExecutor {
             }
             plugin.getNicknameManager().remove(player.getUniqueId());
             plugin.getNicknameManager().apply(player);
+            plugin.getTabManager().update(player);
             Msg.send(sender, plugin.getPrefix() + "&a已清除你的昵称。");
             return true;
         }

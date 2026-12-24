@@ -21,6 +21,7 @@ public class CommandSignListener implements Listener {
 
     @EventHandler
     public void onInteract(PlayerInteractEvent event) {
+        if (!plugin.getSignManager().isEnabled()) return;
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
         if (event.getHand() != null
                 && event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;

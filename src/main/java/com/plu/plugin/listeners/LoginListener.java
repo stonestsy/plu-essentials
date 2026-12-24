@@ -71,8 +71,9 @@ public class LoginListener implements Listener {
     public void onCommand(PlayerCommandPreprocessEvent event) {
         Player player = event.getPlayer();
         if (!plugin.getLoginManager().isRestricted(player.getUniqueId())) return;
-        String cmd = event.getMessage().toLowerCase();
-        if (cmd.startsWith("/login") || cmd.startsWith("/register")) return;
+        String cmd = event.getMessage().trim().toLowerCase(java.util.Locale.ROOT);
+        if (cmd.equals("/login") || cmd.startsWith("/login ")
+                || cmd.equals("/register") || cmd.startsWith("/register ")) return;
         if (player.hasPermission("plu.login.bypass")) return;
         event.setCancelled(true);
         Msg.send(player, plugin.getPrefix() + "&c登录前只能使用 /login 或 /register。");

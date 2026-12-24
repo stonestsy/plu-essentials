@@ -23,6 +23,7 @@ public class MenuListener implements Listener {
         if (!(event.getView().getTopInventory().getHolder() instanceof MenuGui gui)) return;
         event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player)) return;
+        if (!plugin.getMenuManager().isEnabled()) return;
         if (event.getClickedInventory() == null
                 || event.getClickedInventory() != event.getView().getTopInventory()) return;
 
@@ -50,10 +51,10 @@ public class MenuListener implements Listener {
             }
         }
 
+        if (target.close) player.closeInventory();
         if (!target.open.isEmpty()) {
             plugin.getMenuManager().open(player, target.open);
         }
-        if (target.close) player.closeInventory();
     }
 
     @EventHandler

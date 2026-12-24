@@ -147,8 +147,8 @@ cmdsigns:
 wechatpay:
   # 总开关。未开启时 /charge 与充值页不可用
   enabled: false
-  # 模拟支付：true 时跳过微信，直接确认发货，用于测试流程
-  # 凭据不完整时也会自动降级为模拟支付
+  # 模拟支付：true 时跳过微信，直接确认发货，仅用于测试流程
+  # 设为 false 时必须完整配置下方商户凭据，否则充值不可用（不会自动降级为模拟支付）
   mock: true
   app-id: ""
   app-secret: ""

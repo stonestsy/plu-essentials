@@ -19,7 +19,7 @@ public class BanManager {
     private final File file;
     private FileConfiguration data;
     // in-memory cache: uuid -> [name, reason, banner, created, expires]
-    private final Map<UUID, Object[]> bans = new HashMap<>();
+    private final Map<UUID, Object[]> bans = new java.util.concurrent.ConcurrentHashMap<>();
 
     public BanManager(Main plugin, DatabaseManager db) {
         this.plugin = plugin;

@@ -12,17 +12,18 @@ public class TaskManager {
 
     private final Main plugin;
     private final DatabaseManager db;
-    private final List<ScheduledTask> tasks = new ArrayList<>();
+    // CopyOnWriteArrayList：主线程遍历执行的同时，Web 线程可能增删改
+    private final List<ScheduledTask> tasks = new java.util.concurrent.CopyOnWriteArrayList<>();
     private int tickTaskId = -1;
     private int lastMinute = -1;
 
     public static class ScheduledTask {
         public int id;
-        public String name;
-        public String command;
-        public String cron;
-        public boolean enabled;
-        public long lastRun;
+        public volatile String name;
+        public volatile String command;
+        public volatile String cron;
+        public volatile boolean enabled;
+        public volatile long lastRun;
     }
 
     public TaskManager(Main plugin, DatabaseManager db) {
@@ -74,8 +75,11 @@ public class TaskManager {
 
         for (ScheduledTask t : tasks) {
             if (!t.enabled) continue;
-            if (matchesCron(t.cron, now)) {
-                execute(t);
+            try {
+                if (matchesCron(t.cron, now)) execute(t);
+            } catch (Exception e) {
+                plugin.getLogger().warning("Scheduled task '" + t.name + "' has invalid cron '"
+                        + t.cron + "': " + e.getMessage());
             }
         }
     }
@@ -111,23 +115,68 @@ public class TaskManager {
     }
 
     private boolean matchField(String field, int value, int min, int max) {
-        for (String part : field.split(",")) {
-            if (part.equals("*")) return true;
-            if (part.startsWith("*/")) {
-                int step = Integer.parseInt(part.substring(2));
-                if (value % step == 0) return true;
-                continue;
+        if (field == null) return false;
+        try {
+            for (String raw : field.split(",")) {
+                String part = raw.trim();
+                if (part.isEmpty()) continue;
+                if (part.equals("*")) return true;
+                if (part.startsWith("*/")) {
+                    int step = Integer.parseInt(part.substring(2).trim());
+                    if (step <= 0) continue;
+                    if ((value - min) % step == 0) return true;
+                    continue;
+                }
+                if (part.contains("-")) {
+                    String[] r = part.split("-");
+                    if (r.length != 2) continue;
+                    int lo = Integer.parseInt(r[0].trim());
+                    int hi = Integer.parseInt(r[1].trim());
+                    if (value >= lo && value <= hi) return true;
+                    continue;
+                }
+                if (Integer.parseInt(part) == value) return true;
             }
-            if (part.contains("-")) {
-                String[] r = part.split("-");
-                int lo = Integer.parseInt(r[0]);
-                int hi = Integer.parseInt(r[1]);
-                if (value >= lo && value <= hi) return true;
-                continue;
-            }
-            if (Integer.parseInt(part) == value) return true;
+        } catch (Exception e) {
+            return false;
         }
         return false;
+    }
+
+    /** 校验 5 段 cron 表达式语法。 */
+    public boolean isValidCron(String cron) {
+        if (cron == null) return false;
+        String[] parts = cron.trim().split("\\s+");
+        if (parts.length != 5) return false;
+        try {
+            for (String field : parts) {
+                for (String raw : field.split(",")) {
+                    String part = raw.trim();
+                    if (part.isEmpty()) return false;
+                    if (part.equals("*")) continue;
+                    if (part.startsWith("*/")) {
+                        if (Integer.parseInt(part.substring(2).trim()) <= 0) return false;
+                        continue;
+                    }
+                    if (part.contains("-")) {
+                        String[] r = part.split("-");
+                        if (r.length != 2) return false;
+                        if (Integer.parseInt(r[0].trim()) > Integer.parseInt(r[1].trim())) return false;
+                        continue;
+                    }
+                    Integer.parseInt(part);
+                }
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private int nextId() {
+        int max = 0;
+        for (ScheduledTask t : tasks) max = Math.max(max, t.id);
+        return max + 1;
     }
 
     // ---- CRUD ----
@@ -149,10 +198,10 @@ public class TaskManager {
                 t.id = Values.asInt(rows.get(0)[0], 0);
             } catch (Exception e) {
                 plugin.getLogger().warning("Failed to create task in MySQL: " + e.getMessage());
-                t.id = tasks.size() + 1;
+                t.id = nextId();
             }
         } else {
-            t.id = tasks.size() + 1;
+            t.id = nextId();
         }
         tasks.add(t);
         return t;

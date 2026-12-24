@@ -86,10 +86,18 @@ public class WeChatPayClient {
         return loadPrivateKey() != null;
     }
 
-    /** 模拟支付：显式开启，或凭据不全时的自动降级。 */
+    /**
+     * 模拟支付只由 wechatpay.mock 显式控制。
+     * 不会因为凭据缺失而自动降级，避免误配置时玩家可自助“模拟支付”白拿货币。
+     */
     public boolean isMock() {
-        if (plugin.getConfig().getBoolean("wechatpay.mock", true)) return true;
-        return !isConfigured();
+        return plugin.getConfig().getBoolean("wechatpay.mock", true);
+    }
+
+    /** 在重载配置后清除私钥缓存，确保新的私钥路径/内容生效。 */
+    public synchronized void reset() {
+        privateKey = null;
+        keyError = "";
     }
 
     public String lastError() {
@@ -103,7 +111,7 @@ public class WeChatPayClient {
 
     // ---------------- 私钥 ----------------
 
-    private PrivateKey loadPrivateKey() {
+    private synchronized PrivateKey loadPrivateKey() {
         if (privateKey != null) return privateKey;
         String path = cfg("private-key-path");
         if (path.isEmpty()) {
@@ -286,7 +294,7 @@ public class WeChatPayClient {
                 .header("Content-Type", "application/json; charset=utf-8")
                 .header("Accept", "application/json")
                 .header("Authorization", authorization)
-                .header("User-Agent", "PluEssentials/3.0.0")
+                .header("User-Agent", "PluEssentials/" + plugin.getDescription().getVersion())
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
                 .build();
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));

@@ -96,8 +96,12 @@ public class WebServer {
     private void serveFrontend(HttpExchange exchange, String path) throws IOException {
         String externalDir = plugin.getConfig().getString("web.external-web-dir", "");
         if (externalDir != null && !externalDir.isEmpty()) {
-            File f = new File(externalDir, path.equals("/") ? "index.html" : path);
-            if (f.exists() && f.isFile()) {
+            File baseDir = new File(externalDir).getCanonicalFile();
+            String relative = path.equals("/") ? "index.html" : path.replaceFirst("^/+", "");
+            File f = new File(baseDir, relative).getCanonicalFile();
+            // 防止 ../ 路径穿越读取目录外的文件
+            if ((f.equals(baseDir) || f.getPath().startsWith(baseDir.getPath() + File.separator))
+                    && f.exists() && f.isFile()) {
                 byte[] data = java.nio.file.Files.readAllBytes(f.toPath());
                 exchange.getResponseHeaders().set("Content-Type", contentType(f.getName()));
                 exchange.sendResponseHeaders(200, data.length);
@@ -105,8 +109,8 @@ public class WebServer {
                 return;
             }
             // SPA fallback to index.html
-            File idx = new File(externalDir, "index.html");
-            if (idx.exists()) {
+            File idx = new File(baseDir, "index.html");
+            if (idx.exists() && idx.isFile()) {
                 byte[] data = java.nio.file.Files.readAllBytes(idx.toPath());
                 exchange.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
                 exchange.sendResponseHeaders(200, data.length);

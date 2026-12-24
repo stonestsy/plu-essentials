@@ -7,7 +7,7 @@
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-26.1%20%7C%201.21.3%2B-62B47A?style=flat-square)
 ![Java](https://img.shields.io/badge/Java-21-orange?style=flat-square)
-![Version](https://img.shields.io/badge/version-3.1.0-blue?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.1.1-blue?style=flat-square)
 ![API](https://img.shields.io/badge/api--version-1.21-lightgrey?style=flat-square)
 ![Economy](https://img.shields.io/badge/economy-built--in-2ea44f?style=flat-square)
 ![Groups](https://img.shields.io/badge/groups-built--in-2ea44f?style=flat-square)
@@ -31,7 +31,7 @@ PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令�
 
 3.1.0 起支持 **Minecraft 26.1**：编译目标为 `spigot-api 26.1.2`，`plugin.yml` 的 `api-version` 保持 `1.21`，因此同一份 jar 既能跑 **26.1.x**，也兼容 **1.21.3+**（已在 Paper 26.1.2 与 Paper 1.21.3 实测通过）。由于使用了 1.21.3 才引入的 `Attribute.MAX_HEALTH`，**1.21.2 及更早版本请继续使用 3.0.0**。
 
-3.0.0 新增：**微信支付 JSAPI 充值**（未配置商户凭据时自动进入模拟支付）、**中文昵称与中文 ID 兼容**、**自定义菜单**、**NPC（内置 + Citizens）**、**命令告示牌**，并把所有命令的用法与权限节点补全到本文档。
+3.0.0 新增：**微信支付 JSAPI 充值**（测试期可用 `wechatpay.mock: true` 模拟支付，正式使用需配置商户凭据）、**中文昵称与中文 ID 兼容**、**自定义菜单**、**NPC（内置 + Citizens）**、**命令告示牌**，并把所有命令的用法与权限节点补全到本文档。
 
 不引入重量级框架，Web 前端为 Vue 3 构建产物，直接打进 jar；数据层支持 **MySQL** 与 **YAML** 两种后端，按需切换。
 
@@ -39,10 +39,10 @@ PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令�
 
 | 项目 | 说明 |
 |------|------|
-| 版本 | 3.1.0 |
+| 版本 | 3.1.1 |
 | 服务端 | Bukkit / Spigot / Paper **26.1.x**，兼容 **1.21.3+** |
 | Java | 21+（MC 26.1 服务端需要 Java 25） |
-| 产物 | `PluEssentials-3.1.0.jar`（约 5.7 MB，内含 MySQL 驱动与前端资源） |
+| 产物 | `PluEssentials-3.1.1.jar`（约 5.3 MB，内含 MySQL 驱动与前端资源） |
 | 外部依赖 | **无**（经济、权限组、Web 后台、充值、NPC 全部内置；Citizens 可选） |
 
 ---
@@ -116,7 +116,7 @@ PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令�
 ### 2. 安装
 
 ```text
-1. 下载 PluEssentials-3.1.0.jar
+1. 下载 PluEssentials-3.1.1.jar
 2. 放入服务端 plugins/ 目录
 3. 启动服务端，自动生成 plugins/PluEssentials/ 配置与数据文件
 4. 完成 —— 经济、权限组、Web 后台开箱即用，无需安装任何前置插件
@@ -583,7 +583,9 @@ flowchart LR
 
 ## 充值系统
 
-玩家充值 → 微信支付 → 自动发放游戏货币。默认使用**微信支付 APIv3 JSAPI（公众号支付）**；未配置商户凭据或 `wechatpay.mock: true` 时自动使用**模拟支付**，方便先跑通流程。
+玩家充值 → 微信支付 → 自动发放游戏货币。默认使用**微信支付 APIv3 JSAPI（公众号支付）**；把 `wechatpay.mock` 设为 `true` 时使用**模拟支付**，方便先跑通流程。
+
+> `wechatpay.mock` 是唯一的模式开关：设为 `false` 后必须完整配置商户凭据（缺任何一项充值都会不可用并在控制台提示），**不会自动降级为模拟支付**，避免误配置时玩家可自助「确认支付」白拿货币。
 
 ### 充值流程
 
@@ -796,7 +798,8 @@ curl.exe -i -X POST https://mc.example.com/api/pay/notify
 
 | 现象 | 原因 | 处理 |
 |------|------|------|
-| 充值页仍显示「模拟支付模式」 | `mock: true` 或凭据不完整 | 检查 `enabled`、`app-id`、`app-secret`、`mch-id`、`cert-serial-no`、`api-v3-key`（32 位）、`notify-url`、私钥能否解析 |
+| 充值页仍显示「模拟支付模式」 | `mock: true` | 改为 `mock: false`，并检查 `enabled`、`app-id`、`app-secret`、`mch-id`、`cert-serial-no`、`api-v3-key`（32 位）、`notify-url`、私钥能否解析 |
+| 充值页提示「充值系统当前未开启」 | `wechatpay.enabled: false`，或 `mock: false` 但商户凭据不完整 | 补齐凭据并 `/plureload`；控制台会输出具体缺少的私钥/配置原因 |
 | 日志 `私钥解析失败` | 私钥不是 PKCS#8 | 用 `openssl pkcs8` 转换后重新指向 |
 | 微信下单返回 401 / 签名错误 | 序列号或私钥不匹配 | `cert-serial-no` 必须是当前私钥对应的商户证书序列号 |
 | 网页授权 `redirect_uri 参数错误` | 网页授权域名未配置或不一致 | 公众号后台配置 `mc.example.com`，且 `public-base-url` 使用同一域名 |
@@ -809,7 +812,7 @@ curl.exe -i -X POST https://mc.example.com/api/pay/notify
 
 #### 10. 上线前安全检查
 
-- `mock: false`，避免玩家自助「模拟支付」白拿货币。
+- `mock: false`，避免玩家自助「模拟支付」白拿货币；凭据不完整时充值会自动处于不可用状态，而不是退回模拟支付。
 - 私钥、APIv3 密钥只放在服务器本地，权限 600。
 - 全站 HTTPS，8080 不对公网开放。
 - 配置平台证书，开启回调验签。
@@ -840,7 +843,7 @@ packages:
 
 ### 模拟支付
 
-`wechatpay.mock: true` 时不调用微信、不需要 OAuth：玩家输入绑定码 → 选择礼包 → 页面出现「确认支付（测试）」→ 点击即发货。用于验证订单、到账、后台记录。
+`wechatpay.mock: true` 时不调用微信、不需要 OAuth：玩家输入绑定码 → 选择礼包 → 页面出现「确认支付（测试）」→ 点击即发货。用于验证订单、到账、后台记录。**仅限测试环境使用**，上线前务必改为 `false` 并配置完整商户凭据；`mock: false` 时即使凭据不完整也不会再启用模拟支付。
 
 ### 后台与接口
 
@@ -1370,10 +1373,10 @@ cd ..
 mvn clean package
 ```
 
-产物：`target/PluEssentials-3.1.0.jar`
+产物：`target/PluEssentials-3.1.1.jar`
 
 > 后端编译启用了 `-Xlint:all,-classfile`，构建输出 0 警告。
-> MySQL 驱动与 Vue 资源由 `maven-shade-plugin` 打入 jar，最终约 5.7 MB。
+> MySQL 驱动与 Vue 资源由 `maven-shade-plugin` 打入 jar，最终约 5.3 MB。
 > 编译 MC 26.1 API 需要 JDK 25（`spigot-api:26.1.2-R0.1-SNAPSHOT`），字节码目标仍为 Java 21。
 
 ## 项目结构
@@ -1471,7 +1474,7 @@ plu/
 <details>
 <summary><b>充值页一直显示「模拟支付模式」</b></summary>
 
-说明 `wechatpay.mock: true`，或商户凭据不完整（`isConfigured()` 返回 false）。检查 `enabled`、`app-id`、`mch-id`、`cert-serial-no`、`api-v3-key`（必须 32 位）、`notify-url`、`private-key-path` 是否齐全，且私钥为 PKCS#8 PEM。改完执行 `/plureload`。
+说明 `wechatpay.mock: true`，把它改为 `false` 即可。若改为 `false` 后无法创建订单，说明商户凭据不完整：检查 `enabled`、`app-id`、`app-secret`、`mch-id`、`cert-serial-no`、`api-v3-key`（必须 32 位）、`notify-url`、`private-key-path` 是否齐全，且私钥为 PKCS#8 PEM。凭据不完整时充值会保持不可用（不会退回模拟支付），控制台会输出具体原因；改完执行 `/plureload`。
 </details>
 
 <details>
@@ -1540,7 +1543,8 @@ Minecraft 26.1 服务端要求 **Java 25**（`class file version 69`）。用 Ja
 
 | 版本 | 主要变化 |
 |------|----------|
-| **3.1.0** | 支持 Minecraft **26.1**：编译依赖升级为 `spigot-api 26.1.2`，适配 `Attribute.MAX_HEALTH`，在 Paper 26.1.2 与 Paper 1.21.3 实测通过 |
+| **3.1.1** | Bug 修复：充值模拟支付不再因凭据缺失自动降级（仅由 `wechatpay.mock` 控制）、私钥缓存重载刷新；NPC `console` 动作生效、右键取消原版交互；Web API 主线程化与并发安全（玩家操作/经济/封禁/Warp/数据库/管理器）；修复 `/plureload` 不刷新昵称、昵称 TAB 截断、登录命令前缀匹配、cron 校验与 `*/n` 计算、Web 外部目录路径穿越等；新增菜单 ID 与任务 cron、经济金额校验 |
+| 3.1.0 | 支持 Minecraft **26.1**：编译依赖升级为 `spigot-api 26.1.2`，适配 `Attribute.MAX_HEALTH`，在 Paper 26.1.2 与 Paper 1.21.3 实测通过 |
 | 3.0.0 | 微信支付 APIv3 JSAPI 充值、中文昵称与中文 ID 兼容、自定义菜单、NPC（内置 + Citizens）、命令告示牌；Web 后台新增 5 个管理页；README 补全全部命令与权限节点 |
 | 2.1.0 | 移除 Vault / 经济插件 / LuckPerms 依赖，改为内置经济与内置权限组；新增 `/group` 与 Web 权限组管理页 |
 | 2.0.0 | 首个公开发布（MIT 许可） |

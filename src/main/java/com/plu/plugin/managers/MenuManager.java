@@ -52,7 +52,7 @@ public class MenuManager {
         return plugin.getConfig().getBoolean("menus.enabled", true);
     }
 
-    public void load() {
+    public synchronized void load() {
         menus.clear();
         if (!file.exists()) {
             createDefault();
@@ -121,7 +121,7 @@ public class MenuManager {
         return list;
     }
 
-    public void save() {
+    public synchronized void save() {
         YamlConfiguration data = new YamlConfiguration();
         for (Menu menu : menus.values()) {
             String base = "menus." + menu.id;
@@ -150,16 +150,17 @@ public class MenuManager {
         }
     }
 
-    public Menu get(String id) {
+    public synchronized Menu get(String id) {
         return id == null ? null : menus.get(id);
     }
 
-    public Map<String, Menu> all() {
+    public synchronized Map<String, Menu> all() {
         return new LinkedHashMap<>(menus);
     }
 
-    public Menu create(String id, int size) {
-        if (id == null || id.isEmpty() || menus.containsKey(id)) return null;
+    public synchronized Menu create(String id, int size) {
+        // id 会用于 YAML 键与 Web 路径，限制为安全字符
+        if (id == null || !id.matches("[A-Za-z0-9_-]{1,32}") || menus.containsKey(id)) return null;
         Menu menu = new Menu();
         menu.id = id;
         menu.title = "&8" + id;
@@ -169,20 +170,20 @@ public class MenuManager {
         return menu;
     }
 
-    public boolean delete(String id) {
-        if (menus.remove(id) == null) return false;
+    public synchronized boolean delete(String id) {
+        if (id == null || menus.remove(id) == null) return false;
         save();
         return true;
     }
 
-    public void put(Menu menu) {
+    public synchronized void put(Menu menu) {
         if (menu == null || menu.id == null || menu.id.isEmpty()) return;
         menus.put(menu.id, menu);
         save();
     }
 
     /** 打开菜单；不存在时给出提示。 */
-    public boolean open(Player player, String id) {
+    public synchronized boolean open(Player player, String id) {
         Menu menu = get(id);
         if (menu == null) return false;
         int size = normalizeSize(menu.size);

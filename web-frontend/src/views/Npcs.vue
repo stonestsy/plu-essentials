@@ -47,6 +47,7 @@
           <el-option label="盔甲架（内置）" value="armor_stand" />
           <el-option label="僵尸（内置）" value="zombie" />
           <el-option label="骷髅（内置）" value="skeleton" />
+          <el-option label="烈焰人（内置）" value="blaze" />
           <el-option label="玩家皮肤（需 Citizens）" value="player" />
         </el-select>
       </el-form-item>

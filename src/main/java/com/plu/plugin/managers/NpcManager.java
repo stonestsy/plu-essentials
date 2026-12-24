@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * NPC 系统：内置实体 NPC（无 AI）+ 可选 Citizens 反射联动。
@@ -48,7 +49,7 @@ public class NpcManager {
     private final Main plugin;
     private final DatabaseManager db;
     private final File file;
-    private final Map<String, Npc> npcs = new LinkedHashMap<>();
+    private final Map<String, Npc> npcs = new ConcurrentHashMap<>();
     private final SecureRandom random = new SecureRandom();
 
     public NpcManager(Main plugin, DatabaseManager db) {
@@ -356,6 +357,11 @@ public class NpcManager {
                 }
             }
             case "message" -> Msg.send(player, Msg.color(value));
+            case "console" -> {
+                String cmd = value.startsWith("console:") ? value.substring(8).trim() : value.trim();
+                if (cmd.startsWith("/")) cmd = cmd.substring(1);
+                if (!cmd.isEmpty()) Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
+            }
             default -> {
                 if (value.startsWith("console:")) {
                     Bukkit.dispatchCommand(Bukkit.getConsoleSender(), value.substring(8).trim());

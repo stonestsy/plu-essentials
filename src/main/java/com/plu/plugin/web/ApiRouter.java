@@ -236,64 +236,72 @@ public class ApiRouter {
         String body = "POST".equals(method) ? WebServer.readBody(exchange) : "";
         String value = extractJsonField(body, "value");
 
-        boolean[] success = {false};
-        String[] message = {"ok"};
-
-        Bukkit.getScheduler().runTask(plugin, () -> {
+        // 背包数据必须主线程读取
+        if ("inventory".equals(action)) {
             try {
+                List<Map<String, Object>> inventory = callSync(() -> serializeInventory(target));
+                WebServer.sendJson(exchange, 200, Json.stringify(Map.of(
+                        "player", target.getName(),
+                        "inventory", inventory)));
+            } catch (Exception e) {
+                WebServer.sendJson(exchange, 500, Json.stringify(Map.of("error", msg(e, "inventory failed"))));
+            }
+            return;
+        }
+
+        String[] message = {"ok"};
+        boolean success;
+        try {
+            success = callSync(() -> {
                 switch (action) {
-                    case "kick" -> { target.kickPlayer(ChatColor.RED + "Kicked by admin."); success[0] = true; }
-                    case "heal" -> { target.setHealth(target.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue()); target.setFoodLevel(20); success[0] = true; }
-                    case "feed" -> { target.setFoodLevel(20); target.setSaturation(20); success[0] = true; }
-                    case "kill" -> { target.setHealth(0); success[0] = true; }
-                    case "god" -> { plugin.getGodManager().toggle(target.getUniqueId()); success[0] = true; }
-                    case "fly" -> { boolean f = !target.getAllowFlight(); target.setAllowFlight(f); target.setFlying(f); success[0] = true; }
-                    case "clear" -> { target.getInventory().clear(); success[0] = true; }
+                    case "kick" -> { target.kickPlayer(ChatColor.RED + "Kicked by admin."); return true; }
+                    case "heal" -> {
+                        var maxHealth = target.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+                        target.setHealth(maxHealth != null ? maxHealth.getValue() : 20.0);
+                        target.setFoodLevel(20);
+                        return true;
+                    }
+                    case "feed" -> { target.setFoodLevel(20); target.setSaturation(20); return true; }
+                    case "kill" -> { target.setHealth(0); return true; }
+                    case "god" -> { plugin.getGodManager().toggle(target.getUniqueId()); return true; }
+                    case "fly" -> { boolean f = !target.getAllowFlight(); target.setAllowFlight(f); target.setFlying(f); return true; }
+                    case "clear" -> { target.getInventory().clear(); return true; }
                     case "gamemode" -> {
-                        if (value == null) { message[0] = "value required"; return; }
+                        if (value == null) { message[0] = "value required"; return false; }
                         GameMode gm = parseGm(value);
-                        if (gm == null) { message[0] = "invalid gamemode"; return; }
-                        target.setGameMode(gm); success[0] = true;
+                        if (gm == null) { message[0] = "invalid gamemode"; return false; }
+                        target.setGameMode(gm);
+                        return true;
                     }
                     case "message" -> {
-                        if (value == null) { message[0] = "value required"; return; }
+                        if (value == null) { message[0] = "value required"; return false; }
                         target.sendMessage(ChatColor.translateAlternateColorCodes('&', value));
-                        success[0] = true;
+                        return true;
                     }
                     case "teleport" -> {
                         Location spawn = plugin.getSpawnManager().getSpawn();
-                        if (spawn != null) { target.teleport(spawn); success[0] = true; }
-                        else message[0] = "spawn not set";
-                    }
-                    case "inventory" -> {
-                        // handled separately below via inventory data
-                        success[0] = true;
+                        if (spawn == null) { message[0] = "spawn not set"; return false; }
+                        target.teleport(spawn);
+                        return true;
                     }
                     case "ban" -> {
                         String r = value != null ? value : "违反服务器规则";
                         plugin.getBanManager().ban(target.getUniqueId(), target.getName(), r, "WebAdmin", 0);
-                        success[0] = true;
+                        return true;
                     }
-                    default -> message[0] = "unknown action: " + action;
+                    default -> { message[0] = "unknown action: " + action; return false; }
                 }
-            } catch (Exception e) {
-                message[0] = e.getMessage();
-            }
-        });
-
-        // For inventory, return the serialized inventory instead
-        if ("inventory".equals(action)) {
-            try { Thread.sleep(80); } catch (InterruptedException ignored) {}
-            WebServer.sendJson(exchange, 200, Json.stringify(Map.of(
-                    "player", target.getName(),
-                    "inventory", serializeInventory(target))));
-            return;
+            });
+        } catch (Exception e) {
+            message[0] = msg(e, "action failed");
+            success = false;
         }
+        WebServer.sendJson(exchange, success ? 200 : 400,
+                Json.stringify(Map.of("success", success, "message", message[0])));
+    }
 
-        // Wait briefly for the main-thread task to complete (it's fast)
-        try { Thread.sleep(150); } catch (InterruptedException ignored) {}
-        WebServer.sendJson(exchange, success[0] ? 200 : 400,
-                Json.stringify(Map.of("success", success[0], "message", message[0])));
+    private String msg(Exception e, String fallback) {
+        return e.getMessage() == null ? fallback : e.getMessage();
     }
 
     private List<Map<String, Object>> serializeInventory(Player player) {
@@ -486,14 +494,24 @@ public class ApiRouter {
             WebServer.sendJson(exchange, 400, "{\"error\":\"invalid amount\"}");
             return;
         }
-        boolean ok = switch (action) {
-            case "set" -> eco.set(op.getUniqueId(), amount);
-            case "add" -> eco.deposit(op.getUniqueId(), amount);
-            case "remove" -> eco.set(op.getUniqueId(), Math.max(0, eco.balance(op.getUniqueId()) - amount));
-            default -> false;
-        };
-        WebServer.sendJson(exchange, ok ? 200 : 400, Json.stringify(Map.of(
-                "success", ok, "balance", eco.balance(op.getUniqueId()))));
+        if (!Double.isFinite(amount) || amount < 0) {
+            WebServer.sendJson(exchange, 400, "{\"error\":\"invalid amount\"}");
+            return;
+        }
+        try {
+            final double amt = amount;
+            boolean ok = callSync(() -> switch (action) {
+                case "set" -> eco.set(op.getUniqueId(), amt);
+                case "add" -> eco.deposit(op.getUniqueId(), amt);
+                case "remove" -> eco.set(op.getUniqueId(), Math.max(0, eco.balance(op.getUniqueId()) - amt));
+                default -> false;
+            });
+            double balance = callSync(() -> eco.balance(op.getUniqueId()));
+            WebServer.sendJson(exchange, ok ? 200 : 400, Json.stringify(Map.of(
+                    "success", ok, "balance", balance)));
+        } catch (Exception e) {
+            WebServer.sendJson(exchange, 500, "{\"error\":\"economy operation failed\"}");
+        }
     }
 
     // ---------- Permissions / groups (built-in) ----------
@@ -712,8 +730,17 @@ public class ApiRouter {
                 long ms = parseDurationMs(duration);
                 if (ms > 0) expires = System.currentTimeMillis() + ms;
             }
-            plugin.getBanManager().ban(op.getUniqueId(), name,
-                    reason == null ? "违反服务器规则" : reason, "WebAdmin", expires);
+            try {
+                final long exp = expires;
+                final String r = reason == null ? "违反服务器规则" : reason;
+                callSync(() -> {
+                    plugin.getBanManager().ban(op.getUniqueId(), name, r, "WebAdmin", exp);
+                    return true;
+                });
+            } catch (Exception e) {
+                WebServer.sendJson(exchange, 500, "{\"error\":\"ban failed\"}");
+                return;
+            }
             WebServer.sendJson(exchange, 200, "{\"success\":true}");
             return;
         }
@@ -722,7 +749,13 @@ public class ApiRouter {
             UUID uuid;
             try { uuid = UUID.fromString(parts[3]); }
             catch (Exception e) { WebServer.sendJson(exchange, 400, "{\"error\":\"invalid uuid\"}"); return; }
-            boolean ok = plugin.getBanManager().unban(uuid);
+            boolean ok;
+            try {
+                ok = callSync(() -> plugin.getBanManager().unban(uuid));
+            } catch (Exception e) {
+                WebServer.sendJson(exchange, 500, "{\"error\":\"unban failed\"}");
+                return;
+            }
             WebServer.sendJson(exchange, ok ? 200 : 404, Json.stringify(Map.of("success", ok)));
             return;
         }
@@ -774,21 +807,55 @@ public class ApiRouter {
             if (playerName != null) {
                 Player p = Bukkit.getPlayer(playerName);
                 if (p == null) { WebServer.sendJson(exchange, 404, "{\"error\":\"player not online\"}"); return; }
-                plugin.getWarpManager().setWarp(name, p.getLocation());
+                try {
+                    callSync(() -> {
+                        plugin.getWarpManager().setWarp(name, p.getLocation());
+                        return true;
+                    });
+                } catch (Exception e) {
+                    WebServer.sendJson(exchange, 500, "{\"error\":\"set warp failed\"}");
+                    return;
+                }
             } else {
                 // need coords + world
-                String world = extractJsonField(body, "world");
-                double x = Double.parseDouble(extractJsonField(body, "x"));
-                double y = Double.parseDouble(extractJsonField(body, "y"));
-                double z = Double.parseDouble(extractJsonField(body, "z"));
-                plugin.getWarpManager().setWarp(name, new Location(Bukkit.getWorld(world), x, y, z));
+                String worldName = extractJsonField(body, "world");
+                World world = worldName == null ? null : Bukkit.getWorld(worldName);
+                if (world == null) { WebServer.sendJson(exchange, 400, "{\"error\":\"world not found\"}"); return; }
+                double x, y, z;
+                try {
+                    x = Double.parseDouble(extractJsonField(body, "x"));
+                    y = Double.parseDouble(extractJsonField(body, "y"));
+                    z = Double.parseDouble(extractJsonField(body, "z"));
+                } catch (Exception e) {
+                    WebServer.sendJson(exchange, 400, "{\"error\":\"invalid coordinates\"}");
+                    return;
+                }
+                if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) {
+                    WebServer.sendJson(exchange, 400, "{\"error\":\"invalid coordinates\"}");
+                    return;
+                }
+                try {
+                    callSync(() -> {
+                        plugin.getWarpManager().setWarp(name, new Location(world, x, y, z));
+                        return true;
+                    });
+                } catch (Exception e) {
+                    WebServer.sendJson(exchange, 500, "{\"error\":\"set warp failed\"}");
+                    return;
+                }
             }
             WebServer.sendJson(exchange, 200, "{\"success\":true}");
             return;
         }
         if (method.equals("DELETE") && parts.length >= 4) {
             String name = parts[3];
-            boolean ok = plugin.getWarpManager().deleteWarp(name);
+            boolean ok;
+            try {
+                ok = callSync(() -> plugin.getWarpManager().deleteWarp(name));
+            } catch (Exception e) {
+                WebServer.sendJson(exchange, 500, "{\"error\":\"delete warp failed\"}");
+                return;
+            }
             WebServer.sendJson(exchange, ok ? 200 : 404, Json.stringify(Map.of("success", ok)));
             return;
         }
@@ -821,6 +888,10 @@ public class ApiRouter {
                 WebServer.sendJson(exchange, 400, "{\"error\":\"name, command, cron required\"}");
                 return;
             }
+            if (!plugin.getTaskManager().isValidCron(cron)) {
+                WebServer.sendJson(exchange, 400, "{\"error\":\"invalid cron expression (5 fields, e.g. 0 4 * * *)\"}");
+                return;
+            }
             TaskManager.ScheduledTask t = plugin.getTaskManager().create(name, command, cron);
             WebServer.sendJson(exchange, 200, Json.stringify(Map.of("id", t.id)));
             return;
@@ -837,6 +908,10 @@ public class ApiRouter {
                 String cron = extractJsonField(body, "cron");
                 String enabledStr = extractJsonField(body, "enabled");
                 boolean enabled = enabledStr == null || enabledStr.equals("true") || enabledStr.equals("1");
+                if (cron != null && !plugin.getTaskManager().isValidCron(cron)) {
+                    WebServer.sendJson(exchange, 400, "{\"error\":\"invalid cron expression (5 fields, e.g. 0 4 * * *)\"}");
+                    return;
+                }
                 boolean ok = plugin.getTaskManager().update(id, name, command, cron, enabled);
                 WebServer.sendJson(exchange, ok ? 200 : 404, Json.stringify(Map.of("success", ok)));
                 return;

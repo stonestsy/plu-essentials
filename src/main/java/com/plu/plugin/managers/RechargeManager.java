@@ -44,12 +44,12 @@ public class RechargeManager {
         public String packageId;
         public long amountFen;
         public double coins;
-        public String status = "PENDING";
+        public volatile String status = "PENDING";
         public long created;
-        public long paidAt;
+        public volatile long paidAt;
         public String openid = "";
         public String prepayId = "";
-        public String transactionId = "";
+        public volatile String transactionId = "";
     }
 
     private static class BindCode {
@@ -90,7 +90,8 @@ public class RechargeManager {
     }
 
     public boolean isEnabled() {
-        return client.isEnabled();
+        // mock 模式无需凭据；真实支付必须商户凭据完整，凭据不全时充值不可用
+        return client.isEnabled() && (isMock() || client.isConfigured());
     }
 
     public boolean isMock() {
@@ -100,11 +101,16 @@ public class RechargeManager {
     // ---------------- 加载/保存 ----------------
 
     public void load() {
+        client.reset();
         loadPackages();
         loadOrders();
+        if (client.isEnabled() && !isMock() && !client.isConfigured()) {
+            plugin.getLogger().warning("充值已开启且 wechatpay.mock=false，但微信支付商户凭据不完整，充值暂不可用"
+                    + (client.lastError().isEmpty() ? "" : "：" + client.lastError()));
+        }
     }
 
-    private void loadPackages() {
+    private synchronized void loadPackages() {
         packages.clear();
         if (!packageFile.exists()) {
             createDefaultPackages();
@@ -142,7 +148,7 @@ public class RechargeManager {
         return p;
     }
 
-    public void savePackages() {
+    public synchronized void savePackages() {
         YamlConfiguration data = new YamlConfiguration();
         List<Map<String, Object>> list = new ArrayList<>();
         for (Package p : packages.values()) {
@@ -257,15 +263,15 @@ public class RechargeManager {
 
     // ---------------- 礼包 ----------------
 
-    public List<Package> packages() {
+    public synchronized List<Package> packages() {
         return new ArrayList<>(packages.values());
     }
 
-    public Package packageById(String id) {
+    public synchronized Package packageById(String id) {
         return id == null ? null : packages.get(id);
     }
 
-    public Package upsertPackage(Package p) {
+    public synchronized Package upsertPackage(Package p) {
         if (p == null || p.id == null || p.id.isBlank()) return null;
         if (p.priceFen <= 0 || p.coins <= 0) return null;
         packages.put(p.id, p);
@@ -273,7 +279,7 @@ public class RechargeManager {
         return p;
     }
 
-    public boolean deletePackage(String id) {
+    public synchronized boolean deletePackage(String id) {
         if (id == null || packages.remove(id) == null) return false;
         savePackages();
         return true;
@@ -282,7 +288,8 @@ public class RechargeManager {
     // ---------------- 绑定码 / 会话 ----------------
 
     public String createBindCode(Player player) {
-        bindCodes.entrySet().removeIf(e -> e.getValue().uuid.equals(player.getUniqueId()));
+        long now = System.currentTimeMillis();
+        bindCodes.entrySet().removeIf(e -> e.getValue().uuid.equals(player.getUniqueId()) || e.getValue().expires < now);
         String code;
         do {
             StringBuilder sb = new StringBuilder();
@@ -399,12 +406,12 @@ public class RechargeManager {
         }
         plugin.getEconomyManager().deposit(uuid, order.coins);
 
-        Player online = Bukkit.getPlayer(uuid);
-        if (online != null) {
-            String msg = plugin.getPrefix() + "&a充值成功！&e" + plugin.getEconomyManager().format(order.coins)
-                    + " &a已到账 &7(订单 " + order.no + ")";
-            Bukkit.getScheduler().runTask(plugin, () -> Msg.send(online, msg));
-        }
+        String msg = plugin.getPrefix() + "&a充值成功！&e" + plugin.getEconomyManager().format(order.coins)
+                + " &a已到账 &7(订单 " + order.no + ")";
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            Player online = Bukkit.getPlayer(uuid);
+            if (online != null) Msg.send(online, msg);
+        });
         plugin.getLogger().info("Recharge paid: " + no + " " + order.player + " +" + order.coins + " (" + source + ")");
         return true;
     }

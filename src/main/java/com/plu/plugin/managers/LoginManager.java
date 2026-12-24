@@ -19,8 +19,8 @@ public class LoginManager {
     private final File file;
     private FileConfiguration data;
     // uuid -> [name, salt, hash, registeredMillis]
-    private final Map<UUID, String[]> accounts = new HashMap<>();
-    private final Set<UUID> authed = new HashSet<>();
+    private final Map<UUID, String[]> accounts = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Set<UUID> authed = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public LoginManager(Main plugin, DatabaseManager db) {
         this.plugin = plugin;

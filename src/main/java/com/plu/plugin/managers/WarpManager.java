@@ -18,7 +18,7 @@ public class WarpManager {
     private final DatabaseManager db;
     private final File file;
     private FileConfiguration data;
-    private final Map<String, Location> warps = new HashMap<>();
+    private final Map<String, Location> warps = new java.util.concurrent.ConcurrentHashMap<>();
 
     public WarpManager(Main plugin, DatabaseManager db) {
         this.plugin = plugin;
