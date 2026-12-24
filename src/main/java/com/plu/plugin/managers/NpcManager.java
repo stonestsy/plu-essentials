@@ -2,6 +2,7 @@ package com.plu.plugin.managers;
 
 import com.plu.plugin.Main;
 import com.plu.plugin.storage.DatabaseManager;
+import com.plu.plugin.util.Placeholders;
 import com.plu.plugin.util.Values;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -347,13 +348,11 @@ public class NpcManager {
 
     public void interact(Player player, Npc n) {
         if (n == null || n.actionValue == null || n.actionValue.isEmpty()) return;
-        String value = n.actionValue
-                .replace("{player}", player.getName())
-                .replace("{nick}", plugin.getNicknameManager().display(player.getUniqueId()));
+        String value = Placeholders.apply(n.actionValue, plugin, player);
         switch (n.actionType == null ? "command" : n.actionType.toLowerCase()) {
             case "menu" -> {
                 if (!plugin.getMenuManager().open(player, value)) {
-                    Msg.send(player, plugin.getPrefix() + "&c菜单不存在: " + value);
+                    Msg.send(player, plugin.getPrefix() + "&c菜单不存在或无权打开: " + value);
                 }
             }
             case "message" -> Msg.send(player, Msg.color(value));

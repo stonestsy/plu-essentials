@@ -7,7 +7,7 @@
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-26.1%20%7C%201.21.3%2B-62B47A?style=flat-square)
 ![Java](https://img.shields.io/badge/Java-21-orange?style=flat-square)
-![Version](https://img.shields.io/badge/version-3.1.1-blue?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.2.0-blue?style=flat-square)
 ![API](https://img.shields.io/badge/api--version-1.21-lightgrey?style=flat-square)
 ![Economy](https://img.shields.io/badge/economy-built--in-2ea44f?style=flat-square)
 ![Groups](https://img.shields.io/badge/groups-built--in-2ea44f?style=flat-square)
@@ -29,6 +29,8 @@
 
 PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令、管理员工具、安全管控、经济与交易、领地保护、登录系统、公告规则，以及一个**内嵌的 Web 管理后台**（JDK 自带 HttpServer，不需要额外部署 Nginx/Spring）。
 
+3.2.0 完善自定义菜单：菜单项支持写入 / 发放带 **NBT 标签** 的物品，菜单可绑定**短命令**（如 `/shop`）或**带特定 NBT 标签的物品**（右键打开）；新增**全局自定义快捷指令**（`shortcuts.yml`，如 `/m`、`/s` 映射多条玩家 / 控制台命令，支持别名、权限、冷却）；统一扩展[占位符变量](#占位符变量)（位置、生命、余额、权限组、时间等，菜单 / 快捷指令 / NPC / 告示牌 / TAB 共用）；Web 后台同步支持编辑。
+
 3.1.0 起支持 **Minecraft 26.1**：编译目标为 `spigot-api 26.1.2`，`plugin.yml` 的 `api-version` 保持 `1.21`，因此同一份 jar 既能跑 **26.1.x**，也兼容 **1.21.3+**（已在 Paper 26.1.2 与 Paper 1.21.3 实测通过）。由于使用了 1.21.3 才引入的 `Attribute.MAX_HEALTH`，**1.21.2 及更早版本请继续使用 3.0.0**。
 
 3.0.0 新增：**微信支付 JSAPI 充值**（测试期可用 `wechatpay.mock: true` 模拟支付，正式使用需配置商户凭据）、**中文昵称与中文 ID 兼容**、**自定义菜单**、**NPC（内置 + Citizens）**、**命令告示牌**，并把所有命令的用法与权限节点补全到本文档。
@@ -39,10 +41,10 @@ PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令�
 
 | 项目 | 说明 |
 |------|------|
-| 版本 | 3.1.1 |
+| 版本 | 3.2.0 |
 | 服务端 | Bukkit / Spigot / Paper **26.1.x**，兼容 **1.21.3+** |
 | Java | 21+（MC 26.1 服务端需要 Java 25） |
-| 产物 | `PluEssentials-3.1.1.jar`（约 5.3 MB，内含 MySQL 驱动与前端资源） |
+| 产物 | `PluEssentials-3.2.0.jar`（约 5.3 MB，内含 MySQL 驱动与前端资源） |
 | 外部依赖 | **无**（经济、权限组、Web 后台、充值、NPC 全部内置；Citizens 可选） |
 
 ---
@@ -68,7 +70,8 @@ PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令�
 | 兑换码 | `/redeem` | 兑换码换货币，限量 / 限时 / 一码一人一次 |
 | 中文昵称 | `/nick` | 中文显示名（聊天 / TAB），真实登录名不变 |
 | 充值 | `/charge` | 获取充值绑定码与微信 JSAPI 充值页 |
-| 自定义菜单 | `/menu` | YAML 配置的 GUI 菜单，点击执行命令 / 打开子菜单 |
+| 自定义菜单 | `/menu` | GUI 菜单：执行命令 / 发放 NBT 物品 / 子菜单，可绑定短命令与 NBT 物品 |
+| 快捷指令 | `/shortcut` | 全局自定义短命令（如 `/m`），执行多条玩家 / 控制台命令，支持别名、权限、冷却 |
 
 ### 管理员功能
 
@@ -97,7 +100,8 @@ PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令�
 - **经济 · 玩家市场 · 权限组 · 领地 · 兑换码** — 全图形化管理
 - **充值管理** — 礼包增删改、订单列表、人工确认到账、模拟支付状态
 - **中文昵称** — 网页设置 / 清除玩家昵称
-- **自定义菜单** — 可视化编辑标题、行数、槽位、材料、描述、命令、子菜单
+- **自定义菜单** — 可视化编辑标题、行数、槽位、材质、描述、NBT 标签、点击发放、命令、子菜单、短命令与绑定物品
+- **快捷指令** — 全局短命令增删改：别名、权限节点、冷却、命令列表
 - **NPC 管理** — 创建、编辑动作、删除、Citizens 状态提示
 - **命令告示牌** — 列表、添加、删除、权限节点
 - **公告与规则** — 网页编辑，游戏内书本渲染
@@ -116,7 +120,7 @@ PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令�
 ### 2. 安装
 
 ```text
-1. 下载 PluEssentials-3.1.1.jar
+1. 下载 PluEssentials-3.2.0.jar
 2. 放入服务端 plugins/ 目录
 3. 启动服务端，自动生成 plugins/PluEssentials/ 配置与数据文件
 4. 完成 —— 经济、权限组、Web 后台开箱即用，无需安装任何前置插件
@@ -243,8 +247,10 @@ compat:
   # 原版客户端仍只允许英文名；开启后本插件不会主动拒绝非 ASCII 名字
   allow-non-ascii-names: true
 
-# ---------- 自定义菜单 / NPC / 命令告示牌 ----------
+# ---------- 自定义菜单 / 快捷指令 / NPC / 命令告示牌 ----------
 menus:
+  enabled: true
+shortcuts:
   enabled: true
 npcs:
   enabled: true
@@ -295,12 +301,16 @@ rules:
 
 ### TAB 占位符
 
+`tab.header` / `tab.footer` 支持 [占位符变量](#占位符变量) 章节的全部变量，常用变量：
+
 | 占位符 | 含义 | 占位符 | 含义 |
 |--------|------|--------|------|
 | `{player}` | 玩家名 | `{balance}` | 余额（经济不可用显示 `N/A`） |
+| `{nick}` | 显示昵称 | `{balance_raw}` | 余额纯数字 |
 | `{online}` | 在线人数 | `{time}` | 现实时间 `HH:mm` |
-| `{max}` | 最大人数 | `{world}` | 所在世界 |
-| `{ping}` | 延迟（ms） | | |
+| `{max}` | 最大人数 | `{date}` | 当前日期 `yyyy-MM-dd` |
+| `{world}` | 所在世界 | `{group}` / `{prefix}` | 主权限组 / 前缀 |
+| `{ping}` | 延迟（ms） | `{health}` / `{level}` | 生命值 / 经验等级 |
 
 TAB 每 5 秒刷新一次。
 
@@ -908,46 +918,216 @@ packages:
 
 ## 自定义菜单
 
-菜单保存在 `plugins/PluEssentials/menus.yml`，也可在 Web 后台「自定义菜单」可视化编辑。
+菜单保存在 `plugins/PluEssentials/menus.yml`，也可在 Web 后台「自定义菜单」可视化编辑（含权限、音效、左右键动作、视觉选项、NBT 标签、点击发放、短命令与绑定物品）。
 
 ```yaml
 menus:
   main:
     title: "&8&l服务器菜单"
     size: 27              # 9-54，必须是 9 的倍数
+    permission: ""        # 打开菜单所需权限，留空只需 plu.menu
+    open-sound: "UI_BUTTON_CLICK"   # 打开菜单时的音效（可留空）
+    # ---- 菜单绑定（可选）----
+    bind:
+      command: shop       # 输入 /shop 直接打开本菜单
+      aliases:            # 可选别名，/st 也会打开
+        - st
+      item:               # 右键持有以下物品（材质 + NBT 全部匹配）打开菜单
+        material: COMPASS
+        name: "&6快捷菜单"
+        lore:
+          - "&7右键打开服务器菜单"
+          - "&8潜行时不触发"
+        amount: 1
+        nbt:
+          menu: main      # 写入/匹配的 NBT 标签，省略命名空间时为 pluessentials
     items:
       - slot: 11
         material: COMPASS
         name: "&a传送"
         lore:
-          - "&7点击打开传送菜单"
+          - "&7点击传送到出生点"
         amount: 1
         permission: ""
         commands:
           - "spawn"
+        left-commands:    # 可选：左键专属命令，留空回退 commands
+          - "spawn"
+        right-commands:   # 可选：右键专属命令，留空回退 commands
+          - "say 你右键了传送图标"
+        sound: "UI_BUTTON_CLICK"   # 点击音效，可配 sound-volume / sound-pitch
+        sound-volume: 1.0
+        sound-pitch: 1.2
         open: ""          # 填写菜单 id 可打开子菜单
         close: false
+      - slot: 13
+        material: DIAMOND
+        name: "&b菜单钥匙"
+        lore:
+          - "&7点击领取绑定物品"
+        nbt:              # 写入该物品的 NBT 标签（PersistentDataContainer）
+          menu: main
+          tier: 1
+        give: true        # 点击时把该物品（含 NBT）发给玩家
+        glow: true        # 附魔光效
+        custom-model-data: 1001   # 自定义模型数据（>0 生效）
       - slot: 15
-        material: BOOK
+        material: PLAYER_HEAD
+        skull-owner: "Notch"      # 玩家头颅皮肤（仅 PLAYER_HEAD 生效）
         name: "&e服务器规则"
         commands:
           - "rules"
 ```
 
+### 菜单字段
+
+| 字段 | 说明 |
+|------|------|
+| `title` | 菜单标题，支持 `&` 颜色与 [占位符变量](#占位符变量) |
+| `size` | 行数换算的格子数，9-54 且为 9 的倍数 |
+| `permission` | 打开菜单所需权限；留空时只需 `plu.menu`。对 `/menu`、绑定短命令、绑定物品、NPC 菜单动作统一生效 |
+| `open-sound` | 打开菜单时的音效名（如 `UI_BUTTON_CLICK`、`ENTITY_EXPERIENCE_ORB_PICKUP` 或 `minecraft:ui.button.click`） |
+
+### 菜单项字段
+
 | 字段 | 说明 |
 |------|------|
 | `slot` | 槽位 0-53 |
-| `material` | Bukkit 材料名，如 `COMPASS`、`DIAMOND` |
-| `name` / `lore` | 显示名与描述，支持 `&` 颜色 |
+| `material` | Bukkit 材料名，如 `COMPASS`、`DIAMOND`、`PLAYER_HEAD` |
+| `name` / `lore` | 显示名与描述，支持 `&` 颜色与 [占位符变量](#占位符变量) |
 | `amount` | 物品数量 1-64 |
-| `permission` | 为空表示所有人可见 / 可点 |
-| `commands` | 点击执行，每行一条；`console:` 前缀以控制台执行 |
+| `permission` | 为空表示所有人可见 / 可点；无权限时该槽位直接隐藏 |
+| `commands` | 点击执行，每行一条；`console:` 前缀以控制台执行；支持 [占位符变量](#占位符变量) |
+| `left-commands` | 左键专属命令；留空时使用 `commands` |
+| `right-commands` | 右键专属命令；留空时使用 `commands` |
 | `open` | 点击后打开的菜单 id（可做多级菜单） |
 | `close` | 点击后是否关闭界面 |
+| `nbt` | 写入该物品的 NBT 标签（键值对），图标显示与 `give` 发放都会带上 |
+| `give` | `true` 时点击把该图标物品（含 NBT）发给玩家；背包满则掉落在脚下 |
+| `sound` | 点击音效名，如 `UI_BUTTON_CLICK`；支持 `sound-volume`（0-5，默认 1）与 `sound-pitch`（0.1-2，默认 1） |
+| `glow` | `true` 时物品带附魔光效 |
+| `custom-model-data` | 自定义模型数据（大于 0 生效） |
+| `skull-owner` | 玩家头颅皮肤对应的玩家名（仅 `PLAYER_HEAD` 生效） |
 
-- 命令支持占位符 `{player}`、`{nick}`。
-- 玩家命令：`/menu [id]`（默认 `main`）、`/menu list`。
-- 管理员命令：`/menu reload`、`/menu create <id> [size]`、`/menu delete <id>`（权限 `plu.menu.admin`）。
+**交互细节**
+
+- 只响应**左键 / 右键**（Shift + 左/右键同样生效）；数字键、丢弃键、双击、交换副手等不会触发菜单动作。
+- 左键优先执行 `left-commands`，右键优先执行 `right-commands`，未配置时回退到 `commands`；`give`、`open`、`close`、`sound` 对左右键共用。
+- 菜单 `permission` 不满足时，`/menu <id>`、绑定短命令、绑定物品右键都会提示「菜单不存在或无权打开」；`/menu list` 只列出当前发送者有权打开的菜单。
+
+### 菜单绑定：短命令与 NBT 物品
+
+| 字段 | 说明 |
+|------|------|
+| `bind.command` | 绑定一个短命令（如 `shop`），玩家输入 `/shop` 直接打开本菜单；仅允许 `a-z0-9_-`，最长 32 字符 |
+| `bind.aliases` | 命令别名列表（也支持写成逗号 / 空格分隔的字符串） |
+| `bind.item.material` | 绑定物品的材质；留空表示只按 NBT 匹配（`/menu item` 发放时默认 `PAPER`） |
+| `bind.item.name` / `lore` / `amount` | 绑定物品的显示名、描述、数量 |
+| `bind.item.nbt` | 匹配与写入的 NBT 标签；留空且 `material` 有值时可只按材质匹配 |
+
+**NBT 标签规则**
+
+- 使用 Bukkit 标准的 `PersistentDataContainer`（原版 `minecraft:custom_data` 中的 `PublicBukkitValues`），无需 NMS，兼容 26.1 与 1.21.3+。
+- 键名默认使用 `pluessentials` 命名空间；匹配其他插件 / 原版标签时写 `namespace:key`，例如 `itemsadder:custom_id`、`minecraft:foo`（键名会转小写）。
+- 值的类型会自动推断：`true`/`false` → 布尔，整数 → 整型，小数 → 双精度，其余 → 字符串；用引号包裹（如 `"007"`）可强制存为字符串。
+- 匹配时按类型宽松比较（`1`、`1.0`、`"1"` 视为相同数值）；所有列出的标签都匹配才算命中。
+
+**使用方式**
+
+- 绑定物品：玩家**右键**持有匹配物品即可打开菜单（潜行时不触发，方便正常摆放方块）；也可用 `/menu item <菜单id> [玩家]`（`plu.menu.admin`）直接把绑定物品发给玩家。
+- 绑定命令：保存菜单 / 重载后会自动注册 `/shop` 这类短命令，与现有命令或其它菜单冲突时会跳过并在控制台输出警告；打开菜单需要 `plu.menu` 权限。
+- 菜单标题、菜单项 `name` / `lore`、绑定物品名称与描述、`commands` 均支持 [占位符变量](#占位符变量)。
+- 玩家命令：`/menu [id]`（默认 `main`）、`/menu list`、`/menu help`。
+- 管理员命令：`/menu reload`、`/menu create <id> [size]`、`/menu delete <id>`、`/menu open <id> [player]`、`/menu item <id> [player]`（权限 `plu.menu.admin`）。
+
+---
+
+## 快捷指令
+
+全局自定义快捷指令保存在 `plugins/PluEssentials/shortcuts.yml`，也可在 Web 后台「快捷指令」页面可视化增删改。定义后会直接注册为 Bukkit 命令（如 `/m`），无需改 `plugin.yml`。
+
+```yaml
+shortcuts:
+  m:                          # 指令名，玩家输入 /m 触发（a-z0-9_-，最长 32）
+    description: "打开主菜单"   # 可选，/shortcut 列表会显示
+    aliases:                  # 可选别名，/mm 也会触发同一条
+      - mm
+    permission: "plu.menu"    # 可选权限节点；留空则只需 plu.shortcut
+    cooldown: 3               # 可选冷却秒数（仅玩家）
+    commands:                 # 依次执行，每行一条
+      - "menu main"           # 玩家身份执行
+      - "console: say 欢迎 {player} 使用快捷指令"
+  s:
+    description: "回到出生点"
+    permission: "plu.spawn"
+    cooldown: 5
+    commands:
+      - "spawn"
+```
+
+| 字段 | 说明 |
+|------|------|
+| 顶层 key | 快捷指令名，即命令名；仅允许 `a-z0-9_-`，最长 32 字符（中文游戏内提示 / 帮助文案可用 `description`） |
+| `description` | 说明文字，`/shortcut` 列表显示 |
+| `aliases` | 额外命令名列表，与主命令共用冷却与权限 |
+| `permission` | 权限节点；留空时仅要求 `plu.shortcut`（默认所有人可用） |
+| `cooldown` | 冷却秒数，仅对玩家生效 |
+| `commands` | 依次执行的命令列表 |
+
+**命令规则**
+
+- 不带前缀的行以**玩家身份**执行（`performCommand`，不需要写前导 `/`）；以 `console:` 开头的行以**控制台身份**执行（例如 `console: give {player} diamond 1`、`console: say 欢迎 {player}`）。
+- 控制台执行快捷指令时，不带 `console:` 前缀的行也会以控制台身份执行，便于后台测试。
+- 支持 [占位符变量](#占位符变量)（`{player}`、`{nick}`、`{world}`、`{x}`/`{y}`/`{z}`、`{balance}`、`{online}`、`{time}` 等），快捷指令内还额外支持 `{shortcut}`。
+- 内置循环保护：快捷指令 A 调用 B、B 再调用 A 会被拦截并写入日志；嵌套深度上限 8。
+- 与已有命令（如 `spawn`、`menu`）或其它快捷指令 / 菜单绑定命令冲突时会被跳过并在控制台输出警告；修改后可用 `/shortcut reload` 或 `/plureload` 重载。
+
+**命令与权限**
+
+| 命令 | 权限 | 说明 |
+|------|------|------|
+| `/shortcut`（`/shortcut list`） | `plu.shortcut` | 列出当前发送者有权使用的快捷指令 |
+| `/shortcut reload` | `plu.shortcut.admin` | 重新加载 `shortcuts.yml` 并重新注册快捷指令 |
+| `/<快捷指令名>`、`/<别名>` | 该快捷指令的 `permission`，默认 `plu.shortcut` | 执行快捷指令映射的命令 |
+
+- 总开关：`config.yml` 的 `shortcuts.enabled`（默认 `true`）；关闭后不再注册快捷指令，`/shortcut` 提示已关闭。
+- 首次启动会自动生成带注释的 `shortcuts.yml`（默认 `shortcuts: {}`）。
+
+---
+
+## 占位符变量
+
+菜单（标题、菜单项名称 / 描述、点击命令、绑定物品名称与描述）、快捷指令、NPC 动作、命令告示牌、TAB 页眉页脚共用同一套变量。替换在颜色代码转换之前进行，可与 `&` 颜色代码同时使用。
+
+| 变量 | 说明 | 示例值 |
+|------|------|--------|
+| `{player}` | 玩家真实名（控制台为 `CONSOLE`） | `Steve` |
+| `{nick}` | 显示昵称（无昵称时为真实名） | `小明` |
+| `{uuid}` | 玩家 UUID | `069a79f4-...` |
+| `{world}` | 所在世界名 | `world` |
+| `{x}` / `{y}` / `{z}` | 所在方块坐标 | `120` / `64` / `-30` |
+| `{health}` | 当前生命值 | `20` |
+| `{max_health}` | 最大生命值 | `20` |
+| `{food}` | 饥饿值 | `20` |
+| `{level}` | 经验等级 | `30` |
+| `{gamemode}` | 游戏模式（小写） | `survival` |
+| `{ping}` | 延迟（毫秒） | `42` |
+| `{balance}` | 余额（带货币单位，同 `/money`；经济关闭时为 `N/A`） | `100.00 金币` |
+| `{balance_raw}` | 余额纯数字（适合作为命令参数） | `100.00` |
+| `{group}` | 主权限组名 | `vip` |
+| `{prefix}` | 主权限组前缀（含颜色代码） | `§6[VIP] ` |
+| `{online}` | 当前在线人数 | `5` |
+| `{max}` | 最大人数 | `20` |
+| `{time}` | 当前时间 `HH:mm` | `21:30` |
+| `{date}` | 当前日期 `yyyy-MM-dd` | `2026-12-24` |
+| `{datetime}` | 当前日期时间 `yyyy-MM-dd HH:mm:ss` | `2026-12-24 21:30:00` |
+| `{shortcut}` | 当前执行的快捷指令名（仅快捷指令内可用） | `m` |
+
+说明：
+
+- 控制台或非玩家发送者执行时，玩家相关变量（`{uuid}`、`{world}`、`{x}` 等）替换为空字符串，`{player}` 为发送者名称（如 `CONSOLE`），`{balance}` 为 `N/A`、`{balance_raw}` 为 `0`。
+- 变量值可能包含空格（如中文昵称）；用于显示文本无影响，若放入命令参数请确保命令语法可以接受（例如展示消息、标题）。
+- 示例：`console: say 欢迎 {player}（{nick}）来到 {world}，当前余额 {balance}`；`menu item` 发放的绑定物品名称中也可使用 `{player}`。
 
 ---
 
@@ -976,10 +1156,10 @@ menus:
 
 ### 动作
 
-- `command`：以玩家身份执行命令，支持 `{player}`、`{nick}`。
-- `console`：以控制台身份执行命令。
+- `command`：以玩家身份执行命令，支持 [占位符变量](#占位符变量)。
+- `console`：以控制台身份执行命令，支持 [占位符变量](#占位符变量)。
 - `menu`：打开自定义菜单，内容填菜单 id。
-- `message`：直接发送消息，支持 `&` 颜色。
+- `message`：直接发送消息，支持 `&` 颜色与 [占位符变量](#占位符变量)。
 
 NPC 数据保存在 `plugins/PluEssentials/npcs.yml`（或 MySQL `plu_npcs`）；插件关闭时会移除实体，启动时按记录重新生成，避免重复。后台「NPC 管理」页可创建、改动作、删除，并显示 Citizens 是否已安装。
 
@@ -997,8 +1177,8 @@ NPC 数据保存在 `plugins/PluEssentials/npcs.yml`（或 MySQL `plu_npcs`）�
 | `/cmdsign info` | 查看看着的告示牌配置 |
 | `/cmdsign list` | 列出全部命令告示牌 |
 
-- 命令支持 `{player}`、`{nick}` 占位符。
-- `console:` 前缀表示以控制台身份执行，例如 `/cmdsign add console:say 欢迎 {player}`。
+- 命令支持 [占位符变量](#占位符变量)。
+- `console:` 前缀表示以控制台身份执行，例如 `/cmdsign add console:say 欢迎 {player} 来到 {world}`。
 - `cmdsigns.write-label: true` 时，创建后会把告示牌前三行改写为 `[命令] /<命令> 右键执行`。
 - 未设置权限时所有人可用；设置后需要对应权限节点。
 - 数据保存在 `signs.yml`（或 MySQL `plu_signs`），后台「命令告示牌」页可查看 / 添加 / 删除。
@@ -1043,7 +1223,8 @@ NPC 数据保存在 `plugins/PluEssentials/npcs.yml`（或 MySQL `plu_npcs`）�
 | `/redeem <兑换码>` | `plu.redeem` | 兑换货币（别名 `/cdkey`） |
 | `/nick <昵称>` | `plu.nick` | 设置中文昵称；`/nick reset` 清除 |
 | `/charge` | `plu.charge` | 获取充值绑定码；`/charge list` 查看礼包 |
-| `/menu [id]` | `plu.menu` | 打开自定义菜单；`/menu list` 列出菜单 |
+| `/menu [id]` | `plu.menu` | 打开自定义菜单；`/menu list` 列出可用菜单、`/menu help` 查看帮助；`/<bind.command>` 短命令同样可打开 |
+| `/shortcut [list]` | `plu.shortcut` | 列出当前可用的全局快捷指令 |
 
 </details>
 
@@ -1091,6 +1272,10 @@ NPC 数据保存在 `plugins/PluEssentials/npcs.yml`（或 MySQL `plu_npcs`）�
 | `/cmdsign remove` / `info` / `list` | `/commandsign` | `plu.cmdsign.admin` | 命令告示牌管理 |
 | `/cmdsign perm <节点\|none>` | `/commandsign` | `plu.cmdsign.admin` | 设置告示牌使用权限 |
 | `/menu reload` / `create <id> [size]` / `delete <id>` | — | `plu.menu.admin` | 菜单维护 |
+| `/menu open <id> [player]` | — | `plu.menu.admin` | 为指定玩家打开菜单 |
+| `/menu item <id> [player]` | — | `plu.menu.admin` | 发放菜单绑定的 NBT 物品 |
+| `/menu help` | — | `plu.menu` | 查看菜单命令帮助 |
+| `/shortcut reload` | — | `plu.shortcut.admin` | 重载快捷指令配置 |
 | `/nick <玩家> <昵称>` / `nick reset <玩家>` | — | `plu.nick.others` | 管理他人昵称 |
 
 </details>
@@ -1179,6 +1364,8 @@ NPC 数据保存在 `plugins/PluEssentials/npcs.yml`（或 MySQL `plu_npcs`）�
 | `plu.nick.color` | OP | 昵称使用颜色代码 |
 | `plu.menu` | 所有人 | 打开自定义菜单 |
 | `plu.menu.admin` | OP | 创建 / 删除 / 重载菜单 |
+| `plu.shortcut` | 所有人 | 使用快捷指令（快捷指令未单独配置 `permission` 时的默认权限）与 `/shortcut` 列表 |
+| `plu.shortcut.admin` | OP | `/shortcut reload` 重载快捷指令 |
 | `plu.charge` | 所有人 | 获取充值绑定码 |
 | `plu.pay.admin` | OP | 充值礼包与订单管理（后台） |
 | `plu.npc.admin` | OP | NPC 创建 / 删除 / 动作 / 皮肤 |
@@ -1200,7 +1387,7 @@ NPC 数据保存在 `plugins/PluEssentials/npcs.yml`（或 MySQL `plu_npcs`）�
 | Token 有效期 | `web.token-expiry` 分钟（默认 60） |
 | 前端来源 | jar 内 `web/` 资源；`web.external-web-dir` 可指向外部目录做热更新 |
 
-**页面清单**：仪表盘、玩家管理、控制台、插件管理、世界管理、经济系统、玩家市场、领地管理、兑换码、充值管理、中文昵称、自定义菜单、NPC 管理、命令告示牌、公告与规则、登录账号、封禁管理、IP 封禁、白名单、聊天记录、Warp 管理、定时任务、服务器控制。
+**页面清单**：仪表盘、玩家管理、控制台、插件管理、世界管理、经济系统、玩家市场、领地管理、兑换码、充值管理、中文昵称、自定义菜单、快捷指令、NPC 管理、命令告示牌、公告与规则、登录账号、封禁管理、IP 封禁、白名单、聊天记录、Warp 管理、定时任务、服务器控制。
 
 ---
 
@@ -1282,7 +1469,8 @@ Authorization: Bearer <token>
 | POST | `/api/pay/orders/{no}/confirm` | 人工确认到账 |
 | GET POST | `/api/nicknames` | 昵称列表 / 设置 `{"name":"玩家名","nick":"昵称"}` |
 | DELETE | `/api/nicknames/{uuid}` | 清除昵称 |
-| GET POST PUT DELETE | `/api/menus`、`/api/menus/{id}` | 菜单维护（含 items 数组） |
+| GET POST PUT DELETE | `/api/menus`、`/api/menus/{id}` | 菜单维护（含 items 数组、bind 绑定配置） |
+| GET POST PUT DELETE | `/api/shortcuts`、`/api/shortcuts/{name}` | 快捷指令维护（别名、权限、冷却、命令列表） |
 | GET POST DELETE | `/api/npcs`、`/api/npcs/{id}` | NPC 列表 / 创建 / 更新 / 删除 |
 | GET POST DELETE | `/api/signs`、`/api/signs/{world}/{x}/{y}/{z}` | 命令告示牌维护 |
 
@@ -1373,7 +1561,7 @@ cd ..
 mvn clean package
 ```
 
-产物：`target/PluEssentials-3.1.1.jar`
+产物：`target/PluEssentials-3.2.0.jar`
 
 > 后端编译启用了 `-Xlint:all,-classfile`，构建输出 0 警告。
 > MySQL 驱动与 Vue 资源由 `maven-shade-plugin` 打入 jar，最终约 5.3 MB。
@@ -1514,6 +1702,18 @@ JSAPI 支付只能在微信内打开。确认 `public-base-url` 是可公网访�
 </details>
 
 <details>
+<summary><b>菜单绑定短命令 /shop 无效或提示未知命令</b></summary>
+
+确认菜单配置了 `bind.command` 并已保存 / 重载，控制台应出现「菜单绑定命令 /shop -> 菜单id」。若提示与现有命令冲突（如 `spawn`、`menu` 已被占用），请换一个命令名；命令名仅允许小写字母、数字、`_`、`-`，最长 32 字符；玩家需要 `plu.menu` 权限。
+</details>
+
+<details>
+<summary><b>右键绑定物品没有打开菜单</b></summary>
+
+确认物品材质与 `bind.item.material` 一致，且包含 `bind.item.nbt` 中列出的全部标签（键名默认 `pluessentials` 命名空间，匹配其他插件请写 `namespace:key`）；潜行状态下不会触发；可用 `/menu item <菜单id>` 获取插件生成的标准绑定物品测试。
+</details>
+
+<details>
 <summary><b>修改配置后不生效</b></summary>
 
 执行 `/plureload`，或在后台「服务器控制」重载插件。
@@ -1543,7 +1743,8 @@ Minecraft 26.1 服务端要求 **Java 25**（`class file version 69`）。用 Ja
 
 | 版本 | 主要变化 |
 |------|----------|
-| **3.1.1** | Bug 修复：充值模拟支付不再因凭据缺失自动降级（仅由 `wechatpay.mock` 控制）、私钥缓存重载刷新；NPC `console` 动作生效、右键取消原版交互；Web API 主线程化与并发安全（玩家操作/经济/封禁/Warp/数据库/管理器）；修复 `/plureload` 不刷新昵称、昵称 TAB 截断、登录命令前缀匹配、cron 校验与 `*/n` 计算、Web 外部目录路径穿越等；新增菜单 ID 与任务 cron、经济金额校验 |
+| **3.2.0** | 完善自定义菜单：菜单项支持 `nbt` 标签与 `give` 点击发放；菜单可绑定短命令（`bind.command` / `bind.aliases`，动态注册 `/shop` 等）或绑定带 NBT 标签的物品（`bind.item`，右键打开）；新增 `/menu item <id> [player]` 发放绑定物品；新增全局自定义快捷指令（`shortcuts.yml`、`/shortcut`、`/shortcut reload`，支持别名、权限、冷却、占位符与循环保护）；Web 后台新增「快捷指令」页；统一扩展占位符变量（`{world}`、`{x}`/`{y}`/`{z}`、`{health}`、`{level}`、`{gamemode}`、`{ping}`、`{balance_raw}`、`{group}`、`{prefix}`、`{date}`、`{datetime}` 等，菜单 / 快捷指令 / NPC / 告示牌 / TAB 共用）；菜单完善：菜单权限、打开 / 点击音效、左键 / 右键独立命令、附魔光效、CustomModelData、玩家头颅皮肤、仅响应左右键、`/menu help` 与 `/menu open` |
+| 3.1.1 | Bug 修复：充值模拟支付不再因凭据缺失自动降级（仅由 `wechatpay.mock` 控制）、私钥缓存重载刷新；NPC `console` 动作生效、右键取消原版交互；Web API 主线程化与并发安全（玩家操作/经济/封禁/Warp/数据库/管理器）；修复 `/plureload` 不刷新昵称、昵称 TAB 截断、登录命令前缀匹配、cron 校验与 `*/n` 计算、Web 外部目录路径穿越等；新增菜单 ID 与任务 cron、经济金额校验 |
 | 3.1.0 | 支持 Minecraft **26.1**：编译依赖升级为 `spigot-api 26.1.2`，适配 `Attribute.MAX_HEALTH`，在 Paper 26.1.2 与 Paper 1.21.3 实测通过 |
 | 3.0.0 | 微信支付 APIv3 JSAPI 充值、中文昵称与中文 ID 兼容、自定义菜单、NPC（内置 + Citizens）、命令告示牌；Web 后台新增 5 个管理页；README 补全全部命令与权限节点 |
 | 2.1.0 | 移除 Vault / 经济插件 / LuckPerms 依赖，改为内置经济与内置权限组；新增 `/group` 与 Web 权限组管理页 |

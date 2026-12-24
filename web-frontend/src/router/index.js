@@ -20,6 +20,7 @@ const routes = [
       { path: 'recharge', name: 'recharge', component: () => import('../views/Recharge.vue'), meta: { title: '充值管理', icon: 'Wallet' } },
       { path: 'nicknames', name: 'nicknames', component: () => import('../views/Nicknames.vue'), meta: { title: '中文昵称', icon: 'EditPen' } },
       { path: 'menus', name: 'menus', component: () => import('../views/Menus.vue'), meta: { title: '自定义菜单', icon: 'Menu' } },
+      { path: 'shortcuts', name: 'shortcuts', component: () => import('../views/Shortcuts.vue'), meta: { title: '快捷指令', icon: 'Lightning' } },
       { path: 'npcs', name: 'npcs', component: () => import('../views/Npcs.vue'), meta: { title: 'NPC 管理', icon: 'Avatar' } },
       { path: 'signs', name: 'signs', component: () => import('../views/Signs.vue'), meta: { title: '命令告示牌', icon: 'Postcard' } },
       { path: 'announcements', name: 'announcements', component: () => import('../views/Announcements.vue'), meta: { title: '公告与规则', icon: 'Notebook' } },

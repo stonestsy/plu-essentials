@@ -1,0 +1,19 @@
+# PluEssentials 全局快捷指令配置
+#
+# 每个快捷指令的结构：
+#   <指令名>:                      # 直接作为命令名：m -> 玩家输入 /m（仅允许 a-z0-9_-，最长 32 字符）
+#     description: "说明"           # 可选，/shortcut 列表会显示
+#     aliases:                      # 可选别名，例如 m2 -> 输入 /m2 同样触发
+#       - m2
+#     permission: ""                # 可选权限节点；留空则只需 plu.shortcut（默认所有人可用）
+#     cooldown: 0                   # 可选冷却秒数（仅对玩家生效）
+#     commands:                     # 依次执行，每行一条
+#       - "spawn"                   # 玩家身份执行（不需要写前导 /）
+#       - "console: say 欢迎 {player}"   # console: 前缀以控制台身份执行
+#
+# 占位符：{player} 玩家名、{nick} 显示昵称，以及 {world} {x} {y} {z} {health} {level}
+#         {gamemode} {ping} {balance} {balance_raw} {group} {prefix} {online} {max} {time}
+#         {date} {datetime} {shortcut} 等（完整列表见 README「占位符变量」）
+# 限制：快捷指令之间循环调用会被拦截；命令名 / 别名与已有命令冲突时会被跳过并在控制台提示
+# 修改后可执行 /shortcut reload 或 /plureload，也可在 Web 后台「快捷指令」页面编辑
+shortcuts: {}

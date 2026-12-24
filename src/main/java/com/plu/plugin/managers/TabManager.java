@@ -1,6 +1,7 @@
 package com.plu.plugin.managers;
 
 import com.plu.plugin.Main;
+import com.plu.plugin.util.Placeholders;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
@@ -43,30 +44,6 @@ public class TabManager {
     }
 
     private String apply(String text, Player player) {
-        String result = text;
-        result = result.replace("{player}", player.getName());
-        if (result.contains("{nick}")) {
-            String nick = plugin.getNicknameManager().display(player.getUniqueId());
-            result = result.replace("{nick}", nick.isEmpty() ? player.getName() : nick);
-        }
-        result = result.replace("{online}", String.valueOf(Bukkit.getOnlinePlayers().size()));
-        result = result.replace("{max}", String.valueOf(Bukkit.getMaxPlayers()));
-        result = result.replace("{world}", player.getWorld().getName());
-        result = result.replace("{ping}", String.valueOf(player.getPing()));
-
-        if (result.contains("{balance}")) {
-            String balance = "N/A";
-            if (plugin.getEconomyManager() != null && plugin.getEconomyManager().available()) {
-                balance = plugin.getEconomyManager().format(
-                        plugin.getEconomyManager().balance(player.getUniqueId()));
-            }
-            result = result.replace("{balance}", balance);
-        }
-
-        // 服务器时间（现实时间）
-        if (result.contains("{time}")) {
-            result = result.replace("{time}", new java.text.SimpleDateFormat("HH:mm").format(new java.util.Date()));
-        }
-        return result;
+        return Placeholders.apply(text, plugin, player);
     }
 }

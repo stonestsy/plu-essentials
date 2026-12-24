@@ -43,6 +43,7 @@ public final class Main extends JavaPlugin {
     private RedeemManager redeemManager;
     private NicknameManager nicknameManager;
     private MenuManager menuManager;
+    private ShortcutManager shortcutManager;
     private NpcManager npcManager;
     private SignManager signManager;
     private RechargeManager rechargeManager;
@@ -85,6 +86,7 @@ public final class Main extends JavaPlugin {
         this.redeemManager = new RedeemManager(this, databaseManager);
         this.nicknameManager = new NicknameManager(this, databaseManager);
         this.menuManager = new MenuManager(this);
+        this.shortcutManager = new ShortcutManager(this);
         this.npcManager = new NpcManager(this, databaseManager);
         this.signManager = new SignManager(this, databaseManager);
         this.rechargeManager = new RechargeManager(this, databaseManager);
@@ -108,6 +110,7 @@ public final class Main extends JavaPlugin {
         redeemManager.load();
         nicknameManager.load();
         menuManager.load();
+        shortcutManager.load();
         npcManager.load();
         signManager.load();
         rechargeManager.load();
@@ -152,7 +155,11 @@ public final class Main extends JavaPlugin {
         if (groupManager != null) groupManager.flush();
         if (npcManager != null) npcManager.despawnAll();
         if (nicknameManager != null) nicknameManager.save();
-        if (menuManager != null) menuManager.save();
+        if (menuManager != null) {
+            menuManager.save();
+            menuManager.unregisterCommands();
+        }
+        if (shortcutManager != null) shortcutManager.unregisterCommands();
         if (signManager != null) signManager.save();
         if (databaseManager != null) databaseManager.disconnect();
         getLogger().info("PluEssentials disabled.");
@@ -183,6 +190,7 @@ public final class Main extends JavaPlugin {
         getCommand("redeem").setExecutor(new RedeemCommand(this));
         getCommand("nick").setExecutor(new NickCommand(this));
         getCommand("menu").setExecutor(new MenuCommand(this));
+        getCommand("shortcut").setExecutor(new ShortcutListCommand(this));
         getCommand("charge").setExecutor(new ChargeCommand(this));
     }
 
@@ -240,6 +248,7 @@ public final class Main extends JavaPlugin {
         redeemManager.load();
         nicknameManager.load();
         menuManager.load();
+        shortcutManager.load();
         npcManager.despawnAll();
         npcManager.load();
         npcManager.spawnAll();
@@ -282,6 +291,7 @@ public final class Main extends JavaPlugin {
     public RedeemManager getRedeemManager() { return redeemManager; }
     public NicknameManager getNicknameManager() { return nicknameManager; }
     public MenuManager getMenuManager() { return menuManager; }
+    public ShortcutManager getShortcutManager() { return shortcutManager; }
     public NpcManager getNpcManager() { return npcManager; }
     public SignManager getSignManager() { return signManager; }
     public RechargeManager getRechargeManager() { return rechargeManager; }

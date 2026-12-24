@@ -4,6 +4,7 @@ import com.plu.plugin.Main;
 import com.plu.plugin.managers.MenuManager;
 import com.plu.plugin.managers.NpcManager;
 import com.plu.plugin.managers.RechargeManager;
+import com.plu.plugin.managers.ShortcutManager;
 import com.plu.plugin.managers.SignManager;
 import com.plu.plugin.managers.TaskManager;
 import com.plu.plugin.util.PlayerResolver;
@@ -101,6 +102,7 @@ public class ApiRouter {
                     else if (path.startsWith("/api/pay")) handlePay(exchange, parts, method);
                     else if (path.startsWith("/api/nicknames")) handleNicknames(exchange, parts, method);
                     else if (path.startsWith("/api/menus")) handleMenus(exchange, parts, method);
+                    else if (path.startsWith("/api/shortcuts")) handleShortcuts(exchange, parts, method);
                     else if (path.startsWith("/api/npcs")) handleNpcs(exchange, parts, method);
                     else if (path.startsWith("/api/signs")) handleSigns(exchange, parts, method);
                     else if (path.equals("/api/broadcast") && method.equals("POST")) handleBroadcast(exchange);
@@ -1444,6 +1446,36 @@ public class ApiRouter {
                 }
                 menu.items = parsedItems;
             }
+            if (body.containsKey("permission")) {
+                String permission = strVal(body, "permission");
+                menu.permission = permission == null ? "" : permission.trim();
+            }
+            if (body.containsKey("openSound")) {
+                String openSound = strVal(body, "openSound");
+                menu.openSound = openSound == null ? "" : openSound.trim();
+            }
+            if (body.containsKey("bindCommand")) {
+                menu.bindCommand = MenuManager.cleanCommand(strVal(body, "bindCommand"));
+            }
+            if (body.get("bindAliases") instanceof List<?> aliases) {
+                List<String> parsedAliases = new ArrayList<>();
+                for (Object raw : aliases) {
+                    String clean = MenuManager.cleanCommand(raw == null ? null : String.valueOf(raw));
+                    if (!clean.isEmpty()) parsedAliases.add(clean);
+                }
+                menu.bindAliases = parsedAliases;
+            }
+            if (body.get("bindItem") instanceof Map<?, ?> bindMap) {
+                MenuManager.BindItem bind = new MenuManager.BindItem();
+                bind.material = strVal(bindMap, "material") == null ? "" : strVal(bindMap, "material");
+                bind.name = strVal(bindMap, "name") == null ? "" : strVal(bindMap, "name");
+                if (bindMap.get("lore") instanceof List<?> lore) {
+                    for (Object o : lore) if (o != null) bind.lore.add(String.valueOf(o));
+                }
+                bind.amount = Math.max(1, Math.min(64, Values.asInt(bindMap.get("amount"), 1)));
+                bind.nbt = objectMap(bindMap.get("nbt"));
+                menu.bindItem = bind;
+            }
             manager.put(menu);
             WebServer.sendJson(exchange, 200, "{\"ok\":true}");
             return;
@@ -1462,6 +1494,18 @@ public class ApiRouter {
         m.put("id", menu.id);
         m.put("title", menu.title);
         m.put("size", menu.size);
+        m.put("permission", menu.permission == null ? "" : menu.permission);
+        m.put("openSound", menu.openSound == null ? "" : menu.openSound);
+        m.put("bindCommand", menu.bindCommand == null ? "" : menu.bindCommand);
+        m.put("bindAliases", menu.bindAliases == null ? new ArrayList<>() : new ArrayList<>(menu.bindAliases));
+        MenuManager.BindItem bind = menu.bindItem == null ? new MenuManager.BindItem() : menu.bindItem;
+        Map<String, Object> bindItem = new LinkedHashMap<>();
+        bindItem.put("material", bind.material == null ? "" : bind.material);
+        bindItem.put("name", bind.name == null ? "" : bind.name);
+        bindItem.put("lore", new ArrayList<>(bind.lore));
+        bindItem.put("amount", bind.amount);
+        bindItem.put("nbt", new LinkedHashMap<>(bind.nbt));
+        m.put("bindItem", bindItem);
         List<Map<String, Object>> items = new ArrayList<>();
         for (MenuManager.MenuItem item : menu.items) {
             Map<String, Object> raw = new LinkedHashMap<>();
@@ -1472,12 +1516,32 @@ public class ApiRouter {
             raw.put("amount", item.amount);
             raw.put("permission", item.permission);
             raw.put("commands", item.commands);
+            raw.put("leftCommands", item.leftCommands == null ? new ArrayList<>() : new ArrayList<>(item.leftCommands));
+            raw.put("rightCommands", item.rightCommands == null ? new ArrayList<>() : new ArrayList<>(item.rightCommands));
             raw.put("open", item.open);
             raw.put("close", item.close);
+            raw.put("give", item.give);
+            raw.put("nbt", new LinkedHashMap<>(item.nbt));
+            raw.put("sound", item.sound == null ? "" : item.sound);
+            raw.put("soundVolume", item.soundVolume);
+            raw.put("soundPitch", item.soundPitch);
+            raw.put("glow", item.glow);
+            raw.put("customModelData", item.customModelData);
+            raw.put("skullOwner", item.skullOwner == null ? "" : item.skullOwner);
             items.add(raw);
         }
         m.put("items", items);
         return m;
+    }
+
+    private Map<String, Object> objectMap(Object raw) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (raw instanceof Map<?, ?> map) {
+            for (Map.Entry<?, ?> e : map.entrySet()) {
+                if (e.getKey() != null && e.getValue() != null) out.put(String.valueOf(e.getKey()), e.getValue());
+            }
+        }
+        return out;
     }
 
     private MenuManager.MenuItem parseMenuItem(Map<?, ?> raw) {
@@ -1489,13 +1553,142 @@ public class ApiRouter {
         item.permission = raw.get("permission") == null ? "" : String.valueOf(raw.get("permission"));
         item.open = raw.get("open") == null ? "" : String.valueOf(raw.get("open"));
         item.close = raw.get("close") != null && Boolean.parseBoolean(String.valueOf(raw.get("close")));
+        item.give = Values.asBool(raw.get("give"), false);
         if (raw.get("lore") instanceof List<?> lore) {
             for (Object o : lore) item.lore.add(String.valueOf(o));
         }
         if (raw.get("commands") instanceof List<?> commands) {
             for (Object o : commands) item.commands.add(String.valueOf(o));
         }
+        if (raw.get("leftCommands") instanceof List<?> commands) {
+            for (Object o : commands) item.leftCommands.add(String.valueOf(o));
+        }
+        if (raw.get("rightCommands") instanceof List<?> commands) {
+            for (Object o : commands) item.rightCommands.add(String.valueOf(o));
+        }
+        if (raw.get("nbt") instanceof Map<?, ?> nbt) {
+            for (Map.Entry<?, ?> e : nbt.entrySet()) {
+                if (e.getKey() != null && e.getValue() != null) item.nbt.put(String.valueOf(e.getKey()), e.getValue());
+            }
+        }
+        item.sound = raw.get("sound") == null ? "" : String.valueOf(raw.get("sound")).trim();
+        item.soundVolume = (float) Math.max(0.0, Math.min(5.0, Values.asDouble(raw.get("soundVolume"), 1.0)));
+        item.soundPitch = (float) Math.max(0.1, Math.min(2.0, Values.asDouble(raw.get("soundPitch"), 1.0)));
+        item.glow = Values.asBool(raw.get("glow"), false);
+        item.customModelData = Values.asInt(raw.get("customModelData"), -1);
+        item.skullOwner = raw.get("skullOwner") == null ? "" : String.valueOf(raw.get("skullOwner")).trim();
         return item;
+    }
+
+    // ---------- Shortcuts ----------
+    private void handleShortcuts(HttpExchange exchange, String[] parts, String method) throws IOException {
+        ShortcutManager manager = plugin.getShortcutManager();
+
+        if (method.equals("GET")) {
+            if (parts.length >= 4) {
+                ShortcutManager.Shortcut shortcut = manager.get(parts[3]);
+                if (shortcut == null) {
+                    WebServer.sendJson(exchange, 404, "{\"error\":\"快捷指令不存在\"}");
+                    return;
+                }
+                WebServer.sendJson(exchange, 200, Json.stringify(shortcutToMap(shortcut)));
+                return;
+            }
+            List<Map<String, Object>> list = new ArrayList<>();
+            for (ShortcutManager.Shortcut shortcut : manager.all()) list.add(shortcutToMap(shortcut));
+            WebServer.sendJson(exchange, 200, Json.stringify(Map.of("shortcuts", list)));
+            return;
+        }
+
+        if (method.equals("POST") && parts.length == 3) {
+            Object parsed = Json.parse(WebServer.readBody(exchange));
+            if (!(parsed instanceof Map<?, ?> body)) {
+                WebServer.sendJson(exchange, 400, "{\"error\":\"请求格式错误\"}");
+                return;
+            }
+            String name = ShortcutManager.cleanName(strVal(body, "name"));
+            if (!ShortcutManager.validName(name)) {
+                WebServer.sendJson(exchange, 400, "{\"error\":\"名称无效（仅允许小写字母、数字、_、-，最长 32 字符）\"}");
+                return;
+            }
+            if (manager.get(name) != null) {
+                WebServer.sendJson(exchange, 400, "{\"error\":\"快捷指令已存在\"}");
+                return;
+            }
+            ShortcutManager.Shortcut shortcut = parseShortcut(name, body);
+            if (shortcut.commands.isEmpty()) {
+                WebServer.sendJson(exchange, 400, "{\"error\":\"至少需要一条命令\"}");
+                return;
+            }
+            if (!manager.put(shortcut)) {
+                WebServer.sendJson(exchange, 400, "{\"error\":\"快捷指令参数无效\"}");
+                return;
+            }
+            WebServer.sendJson(exchange, 200, "{\"ok\":true}");
+            return;
+        }
+
+        if (method.equals("PUT") && parts.length >= 4) {
+            String name = ShortcutManager.cleanName(parts[3]);
+            if (manager.get(name) == null) {
+                WebServer.sendJson(exchange, 404, "{\"error\":\"快捷指令不存在\"}");
+                return;
+            }
+            Object parsed = Json.parse(WebServer.readBody(exchange));
+            if (!(parsed instanceof Map<?, ?> body)) {
+                WebServer.sendJson(exchange, 400, "{\"error\":\"请求格式错误\"}");
+                return;
+            }
+            ShortcutManager.Shortcut shortcut = parseShortcut(name, body);
+            if (shortcut.commands.isEmpty()) {
+                WebServer.sendJson(exchange, 400, "{\"error\":\"至少需要一条命令\"}");
+                return;
+            }
+            if (!manager.put(shortcut)) {
+                WebServer.sendJson(exchange, 400, "{\"error\":\"快捷指令参数无效\"}");
+                return;
+            }
+            WebServer.sendJson(exchange, 200, "{\"ok\":true}");
+            return;
+        }
+
+        if (method.equals("DELETE") && parts.length >= 4) {
+            boolean ok = manager.remove(parts[3]);
+            WebServer.sendJson(exchange, ok ? 200 : 404, ok ? "{\"ok\":true}" : "{\"error\":\"快捷指令不存在\"}");
+            return;
+        }
+        WebServer.sendJson(exchange, 405, "{\"error\":\"Method not allowed\"}");
+    }
+
+    private Map<String, Object> shortcutToMap(ShortcutManager.Shortcut shortcut) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("name", shortcut.name);
+        m.put("description", shortcut.description == null ? "" : shortcut.description);
+        m.put("aliases", shortcut.aliases == null ? new ArrayList<>() : new ArrayList<>(shortcut.aliases));
+        m.put("commands", new ArrayList<>(shortcut.commands));
+        m.put("permission", shortcut.permission == null ? "" : shortcut.permission);
+        m.put("cooldown", shortcut.cooldown);
+        return m;
+    }
+
+    private ShortcutManager.Shortcut parseShortcut(String name, Map<?, ?> body) {
+        ShortcutManager.Shortcut shortcut = new ShortcutManager.Shortcut();
+        shortcut.name = name;
+        shortcut.description = strVal(body, "description") == null ? "" : strVal(body, "description");
+        shortcut.permission = strVal(body, "permission") == null ? "" : strVal(body, "permission").trim();
+        shortcut.cooldown = Math.max(0, Values.asInt(body.get("cooldown"), 0));
+        if (body.get("aliases") instanceof List<?> aliases) {
+            for (Object raw : aliases) {
+                String clean = ShortcutManager.cleanName(raw == null ? null : String.valueOf(raw));
+                if (!clean.isEmpty()) shortcut.aliases.add(clean);
+            }
+        }
+        if (body.get("commands") instanceof List<?> commands) {
+            for (Object raw : commands) {
+                if (raw != null && !String.valueOf(raw).isBlank()) shortcut.commands.add(String.valueOf(raw).trim());
+            }
+        }
+        return shortcut;
     }
 
     // ---------- NPCs ----------

@@ -3,6 +3,7 @@ package com.plu.plugin.listeners;
 import com.plu.plugin.Main;
 import com.plu.plugin.managers.Msg;
 import com.plu.plugin.managers.SignManager;
+import com.plu.plugin.util.Placeholders;
 import org.bukkit.Bukkit;
 import org.bukkit.block.Block;
 import org.bukkit.block.Sign;
@@ -37,9 +38,7 @@ public class CommandSignListener implements Listener {
             Msg.send(player, plugin.getPrefix() + "&c你没有使用该告示牌的权限。");
             return;
         }
-        String command = entry.command
-                .replace("{player}", player.getName())
-                .replace("{nick}", plugin.getNicknameManager().display(player.getUniqueId()));
+        String command = Placeholders.apply(entry.command, plugin, player);
         if (command.startsWith("console:")) {
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command.substring(8).trim());
         } else {

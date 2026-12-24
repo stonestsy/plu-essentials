@@ -208,6 +208,11 @@ public class EconomyManager {
 
     // ---------------- 展示 ----------------
 
+    /** 纯数字金额（无货币符号 / 单位），用于命令参数等场景。 */
+    public String formatNumber(double amount) {
+        return String.format(Locale.ROOT, "%." + decimals() + "f", amount);
+    }
+
     public String format(double amount) {
         String number = String.format(Locale.ROOT, "%,." + decimals() + "f", amount);
         String symbol = currencySymbol();

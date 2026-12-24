@@ -246,8 +246,14 @@ commands:
   # ---- Custom menus ----
   menu:
     description: Open a custom menu
-    usage: /menu [id|list|reload|create <id> [size]|delete <id>]
+    usage: /menu [id|list|help|reload|create <id> [size]|delete <id>|open <id> [player]|item <id> [player]]
     permission: plu.menu
+
+  # ---- Global shortcuts ----
+  shortcut:
+    description: List available global shortcut commands, or reload them
+    usage: /shortcut [list|reload]
+    permission: plu.shortcut
 
   # ---- Recharge ----
   charge:
@@ -427,6 +433,12 @@ permissions:
     default: true
   plu.menu.admin:
     description: Allow creating/deleting/reloading custom menus
+    default: op
+  plu.shortcut:
+    description: Allow using global shortcut commands and listing them
+    default: true
+  plu.shortcut.admin:
+    description: Allow reloading the shortcut configuration
     default: op
   plu.charge:
     description: Allow using /charge

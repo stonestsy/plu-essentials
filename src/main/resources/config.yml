@@ -130,6 +130,10 @@ compat:
 menus:
   enabled: true
 
+# 全局快捷指令（shortcuts.yml）
+shortcuts:
+  enabled: true
+
 # NPC
 npcs:
   enabled: true
