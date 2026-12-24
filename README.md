@@ -21,6 +21,8 @@
 
 **作者 / 开发者 / 仓库维护者：[stonestsy](https://github.com/stonestsy)**
 
+**文档语言：简体中文 | [English](README_EN.md)**
+
 </div>
 
 ---
