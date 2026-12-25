@@ -233,7 +233,7 @@ commands:
   # ---- Permission groups ----
   group:
     description: Manage built-in permission groups
-    usage: /group <list|info|create|delete|prefix|weight|perm|add|remove|check>
+    usage: /group <list|info|members|create|delete|prefix|weight|parent|perm|add|remove|check>
     aliases: [groups, rank]
     permission: plu.group
 

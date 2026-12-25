@@ -257,7 +257,9 @@ public final class Main extends JavaPlugin {
         getCommand("speed").setExecutor(new SpeedCommand(this));
         getCommand("healall").setExecutor(new HealallCommand(this));
         getCommand("feedall").setExecutor(new FeedallCommand(this));
-        getCommand("group").setExecutor(new GroupCommand(this));
+        GroupCommand groupCommand = new GroupCommand(this);
+        getCommand("group").setExecutor(groupCommand);
+        getCommand("group").setTabCompleter(groupCommand);
         getCommand("npc").setExecutor(new NpcCommand(this));
         getCommand("cmdsign").setExecutor(new CommandSignCommand(this));
     }

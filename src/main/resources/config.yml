@@ -130,6 +130,13 @@ tab:
   header: "&b&lPluEssentials &7| &f在线 &a{online}&7/&a{max}"
   footer: "&7世界: &a{world} &7| 余额: &a{balance} &7| 时间: &a{time}"
 
+# 聊天格式（enabled: false 时保持服务器原有的聊天格式）
+# 占位符: {prefix} 分组前缀（继承父组）, {group} 主分组, {name} 玩家名,
+#         {nick} 昵称, {display_name} 显示名, {message} 聊天内容
+chat:
+  enabled: false
+  format: "{prefix}&f{name}&7: &f{message}"
+
 # 登录系统（注册 + 登录）
 login:
   enabled: true

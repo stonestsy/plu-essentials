@@ -23,8 +23,10 @@ import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -326,6 +328,40 @@ public class DatabaseManager {
                 st.executeUpdate(createTableSql(table));
             }
         }
+        migrateColumns();
+    }
+
+    /** 旧版本数据库缺少新增列时自动补齐（CREATE TABLE IF NOT EXISTS 不会修改已存在的表）。 */
+    private void migrateColumns() {
+        for (StorageSchema.Table table : schema.all()) {
+            Set<String> existing = readColumns(table);
+            if (existing.isEmpty()) continue;
+            for (StorageSchema.Column c : table.columns) {
+                if (existing.contains(c.name.toLowerCase(Locale.ROOT))) continue;
+                String sql = "ALTER TABLE " + table.name + " ADD COLUMN " + c.name + " " + sqlType(c);
+                try (Statement st = connection.createStatement()) {
+                    st.executeUpdate(sql);
+                    plugin.getLogger().info("Database migration: added column " + table.name + "." + c.name);
+                } catch (SQLException e) {
+                    plugin.getLogger().warning("Failed to add column " + table.name + "." + c.name + ": " + e.getMessage());
+                }
+            }
+        }
+    }
+
+    /** 读取表已有列名（小写）；读取失败时返回空集合，调用方据此跳过迁移。 */
+    private Set<String> readColumns(StorageSchema.Table table) {
+        Set<String> columns = new HashSet<>();
+        try (Statement st = connection.createStatement();
+             ResultSet rs = st.executeQuery("SELECT * FROM " + table.name + " LIMIT 0")) {
+            ResultSetMetaData md = rs.getMetaData();
+            for (int i = 1; i <= md.getColumnCount(); i++) {
+                columns.add(md.getColumnName(i).toLowerCase(Locale.ROOT));
+            }
+        } catch (SQLException ignored) {
+            // 忽略：表可能刚创建失败，后续查询会给出更明确的错误
+        }
+        return columns;
     }
 
     private String createTableSql(StorageSchema.Table table) {

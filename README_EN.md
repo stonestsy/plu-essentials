@@ -43,7 +43,7 @@ Since 3.1.0, **Minecraft 26.1** is supported: compiled against `spigot-api 26.1.
 
 No heavyweight frameworks are used. The Web frontend is a Vue 3 build packed into the jar; the storage layer supports **YAML** plus **MySQL / PostgreSQL / SQLite / MongoDB / Redis**, switchable via config.
 
-**Economy and permission groups are built in**: balances, transfers, balance leaderboard, player market (GUI trading), redeem codes, and admin balance adjustments form a complete loop; permission groups support groups, prefixes, weights, and permission nodes, automatically injected into Bukkit's permission system on login. **No Vault, economy plugin, or LuckPerms required** — see [Economy System](#economy-system) and [Permission Groups](#permission-groups).
+**Economy and permission groups are built in**: balances, transfers, balance leaderboard, player market (GUI trading), redeem codes, and admin balance adjustments form a complete loop; permission groups support groups, parent/child inheritance, prefixes, weights, and permission nodes, automatically injected into Bukkit's permission system on login. **No Vault, economy plugin, or LuckPerms required** — see [Economy System](#economy-system) and [Permission Groups](#permission-groups).
 
 | Item | Description |
 |------|-------------|
@@ -90,7 +90,7 @@ No heavyweight frameworks are used. The Web frontend is a Vue 3 build packed int
 | Whitelist | `/whitelist on\|off\|add\|remove\|list` (alias `/wl`) |
 | Audit & stats | `/chatlog` (chat history), `/seen` (first login / playtime) |
 | Forced actions | `/sudo` `/healall` `/feedall` |
-| Permission groups | `/group` (groups, prefix, weight, permission nodes; replaces LuckPerms) |
+| Permission groups | `/group` (groups, parent/child inheritance, prefix, weight, permission nodes; replaces LuckPerms) |
 | NPCs | `/npc` (built-in entities / Citizens player-skin NPCs; run commands or open menus) |
 | Command signs | `/cmdsign` (right-click a sign to run a command; optional permission node) |
 | Messaging & maintenance | `/broadcast` `/plureload` `/setwarp` `/delwarp` |
@@ -343,6 +343,18 @@ rules:
 
 TAB refreshes every 5 seconds.
 
+### Chat Format
+
+With `chat.enabled` turned on, chat is rendered with `chat.format`, which can show the permission group prefix (disabled by default so vanilla chat is untouched):
+
+```yaml
+chat:
+  enabled: true
+  format: "{prefix}&f{name}&7: &f{message}"
+```
+
+Supported placeholders: `{prefix}` (group prefix, inherited from the parent when empty), `{group}`, `{name}`, `{nick}`, `{display_name}`, `{message}`.
+
 ### Production Recommendations
 
 - Change the default `web.password`
@@ -524,12 +536,13 @@ Used for event giveaways, compensation, or promotions; each code can limit total
 | GET | `/api/economy/{player}` | Balance, currency name, and formatted text |
 | POST | `/api/economy/{player}/{set\|add\|remove}` | Body `{"amount":100}`; returns latest balance |
 | GET | `/api/permissions/{player}` | Primary group, group list, prefix, effective permissions (supports offline players) |
-| GET | `/api/groups` | Group list (with permission nodes and member counts) |
-| POST | `/api/groups` | `{"name":"vip","prefix":"&6[VIP]","weight":10}` |
-| PUT | `/api/groups/{name}` | Update `prefix` / `weight` |
+| GET | `/api/groups` | Group list (with parents, children, permission nodes and member counts) |
+| POST | `/api/groups` | `{"name":"vip","prefix":"&6[VIP]","weight":10,"parent":"default"}` |
+| PUT | `/api/groups/{name}` | Update `prefix` / `weight` / `parent` (invalid or cyclic parent returns 400) |
 | DELETE | `/api/groups/{name}` | Delete group |
 | POST | `/api/groups/{name}/permissions` | `{"permission":"plu.fly","action":"add"}` |
-| POST DELETE | `/api/groups/{name}/players/{player}` | Add / remove player from group |
+| GET | `/api/groups/{name}/players` | Group members (uuid, name, online) |
+| POST DELETE | `/api/groups/{name}/players/{player}` | Add / remove player from group (name or UUID) |
 | GET | `/api/homes/{player}` | Home list and limit |
 | GET | `/api/market` | Listing list (includes `available` indicating economy availability) |
 | DELETE | `/api/market/{id}` | Delete a listing |
@@ -577,27 +590,32 @@ flowchart LR
 ### Rules
 
 - A player can belong to multiple groups; the one with the **highest weight** is the primary group (determines displayed prefix)
-- Group permission nodes are strings; prefix `-` denotes a negated node (e.g. `-plu.god`)
-- Permissions are injected via `PermissionAttachment`; changing groups or permissions **immediately reapplies to online members**
+- **Parent/child inheritance** is supported: a child group automatically gains all permissions of its parent, and inheritance can be nested; setting a parent that would create a cycle is rejected
+- Resolution order: higher weight first, and within one group the **child overrides its parent**; the first occurrence of a node wins, so a negated node (`-plu.god`) can override an inherited allow from a lower-weight group or parent
+- An empty group prefix falls back to the parent group's prefix; showing prefixes in chat requires `chat.enabled` with a `chat.format` (disabled by default so vanilla chat is untouched)
+- Permissions are injected via `PermissionAttachment`; changing groups, permissions, inheritance, or running `/plureload` **immediately reapplies to online members**
 - The `default` group cannot be deleted; players without explicit groups belong to `default`
 - Group name rules: lowercase letters, digits, underscore, hyphen, max 32 characters
+- With a database backend, older `plu_groups` tables are migrated automatically (`Database migration` appears in the startup log)
 
 ### Commands
 
 | Command | Permission | Description |
 |---------|------------|-------------|
-| `/group list` | `plu.group` | List all groups (weight, prefix, node count) |
-| `/group info <group>` | `plu.group` | View all permission nodes of a group |
-| `/group check [player]` | `plu.group` | View a player's groups, primary group, and effective permission count |
-| `/group create <group> [prefix] [weight]` | `plu.group.admin` | Create a group |
-| `/group delete <group>` | `plu.group.admin` | Delete a group (`default` is protected) |
-| `/group prefix <group> [prefix]` | `plu.group.admin` | Set prefix; empty clears it |
-| `/group weight <group> <weight>` | `plu.group.admin` | Set weight |
+| `/group list` | `plu.group` | List all groups (weight, prefix, parent, node count) |
+| `/group info <group>` | `plu.group` | Group details, inheritance chain, children, member count and all nodes |
+| `/group members <group>` | `plu.group` | List group members (online / offline) |
+| `/group check [player]` | `plu.group` | Player groups, primary group, inheritance chain, effective permission count |
+| `/group create <group> [prefix] [weight] [parent]` | `plu.group.admin` | Create a group |
+| `/group delete <group>` | `plu.group.admin` | Delete a group (`default` is protected; children lose the inheritance) |
+| `/group prefix <group> [prefix]` | `plu.group.admin` | Set prefix; empty clears it (falls back to parent prefix) |
+| `/group weight <group> <weight>` | `plu.group.admin` | Set weight (primary group and permission priority) |
+| `/group parent <group> [parent\|none]` | `plu.group.admin` | View / set inheritance; `none` clears it |
 | `/group perm <group> <add\|remove> <node>` | `plu.group.admin` | Add / remove a permission node |
 | `/group add <player> <group>` | `plu.group.admin` | Add a player to a group |
 | `/group remove <player> <group>` | `plu.group.admin` | Remove a player from a group |
 
-Aliases: `/groups`, `/rank`.
+Aliases: `/groups`, `/rank`. Sub-commands, group names and permission nodes support tab completion.
 
 ### Example
 
@@ -608,9 +626,15 @@ Aliases: `/groups`, `/rank`.
 /group perm vip add plu.home.limit.vip
 /group add Steve vip
 
-# View results
-/group info vip
-/group check Steve
+# Create a member group inheriting VIP (add only extra nodes)
+/group create member &e[MEM] 5 vip
+/group perm member add plu.kit.vip
+/group add Alex member
+
+# Inspect inheritance and members
+/group info member
+/group members vip
+/group check Alex
 ```
 
 ### Coexistence with LuckPerms
@@ -1288,7 +1312,7 @@ Turn right-clicked signs into command buttons: `/cmdsign` (permission `plu.cmdsi
 | `/setwarp <name>` | — | `plu.setwarp` | Create a warp |
 | `/delwarp <name>` | — | `plu.delwarp` | Delete a warp |
 | `/plureload` | — | `plu.reload` | Reload config and all managers |
-| `/group <list\|info\|create\|delete\|prefix\|weight\|perm\|add\|remove\|check>` | `/rank` | `plu.group` / `plu.group.admin` | Built-in permission group management |
+| `/group <list\|info\|members\|create\|delete\|prefix\|weight\|parent\|perm\|add\|remove\|check>` | `/rank` | `plu.group` / `plu.group.admin` | Built-in permission group management |
 | `/redeem create <code\|#> <amount> [uses] [duration]` | — | `plu.redeem.admin` | Create redeem code |
 | `/redeem list` / `toggle` / `delete` | — | `plu.redeem.admin` | Redeem code management |
 | `/npc create <name> [type]` | — | `plu.npc.admin` | Create NPC at your position |
@@ -1579,7 +1603,7 @@ database:
 | `plu_redeem_codes` | code, amount, max_uses, used_count, expires, created, creator, enabled | Redeem codes |
 | `plu_redeem_uses` | code, uuid, used_at | Redemption records (duplicate guard) |
 | `plu_balances` | uuid, name, balance, updated | Built-in economy balances |
-| `plu_groups` | name, prefix, weight, permissions | Group definitions (comma-separated permissions) |
+| `plu_groups` | name, prefix, weight, permissions, parent | Group definitions (comma-separated permissions, parent group) |
 | `plu_player_groups` | uuid, group_name | Player-group associations |
 | `plu_pay_orders` | no, uuid, player, package_id, amount_fen, coins, status, created, paid_at, openid, prepay_id, transaction_id | Recharge orders |
 | `plu_nicknames` | uuid, name, nick, updated | Chinese nicknames |

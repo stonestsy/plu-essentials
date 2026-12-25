@@ -43,7 +43,7 @@ PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令�
 
 不引入重量级框架，Web 前端为 Vue 3 构建产物，直接打进 jar；数据层支持 **YAML** 与 **MySQL / PostgreSQL / SQLite / MongoDB / Redis** 多种后端，按需切换。
 
-**经济与权限组均为内置实现**：余额、转账、财富排行、玩家市场（GUI 交易）、兑换码发币、后台余额调整形成闭环；权限组支持分组、前缀、权重、权限节点，并在登录时自动注入 Bukkit 权限体系。**无需安装 Vault、经济插件或 LuckPerms**，详见 [经济系统](#经济系统) 与 [权限组](#权限组)。
+**经济与权限组均为内置实现**：余额、转账、财富排行、玩家市场（GUI 交易）、兑换码发币、后台余额调整形成闭环；权限组支持分组、父子组继承、前缀、权重、权限节点，并在登录时自动注入 Bukkit 权限体系。**无需安装 Vault、经济插件或 LuckPerms**，详见 [经济系统](#经济系统) 与 [权限组](#权限组)。
 
 | 项目 | 说明 |
 |------|------|
@@ -90,7 +90,7 @@ PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令�
 | 白名单 | `/whitelist on\|off\|add\|remove\|list`（别名 `/wl`） |
 | 审计统计 | `/chatlog`（聊天记录）、`/seen`（首次登录 / 在线时长） |
 | 强制操作 | `/sudo` `/healall` `/feedall` |
-| 权限组 | `/group`（分组、前缀、权重、权限节点，替代 LuckPerms） |
+| 权限组 | `/group`（分组、父子组继承、前缀、权重、权限节点，替代 LuckPerms） |
 | NPC | `/npc`（内置实体 / Citizens 玩家皮肤 NPC，可执行命令或打开菜单） |
 | 命令告示牌 | `/cmdsign`（右键告示牌执行命令，可设权限节点） |
 | 消息维护 | `/broadcast` `/plureload` `/setwarp` `/delwarp` |
@@ -343,6 +343,18 @@ rules:
 
 TAB 每 5 秒刷新一次。
 
+### 聊天格式
+
+开启 `chat.enabled` 后按 `chat.format` 渲染聊天，可用于在聊天中显示权限组前缀（默认关闭，不影响原版聊天）：
+
+```yaml
+chat:
+  enabled: true
+  format: "{prefix}&f{name}&7: &f{message}"
+```
+
+可用占位符：`{prefix}`（分组前缀，自身为空时继承父组）、`{group}`、`{name}`、`{nick}`、`{display_name}`、`{message}`。
+
 ### 生产环境建议
 
 - 修改 `web.password` 默认密码
@@ -525,12 +537,13 @@ market:
 | GET | `/api/economy/{player}` | 余额、货币名与格式化文本 |
 | POST | `/api/economy/{player}/{set\|add\|remove}` | 请求体 `{"amount":100}`，返回最新余额 |
 | GET | `/api/permissions/{player}` | 主分组、分组列表、前缀、生效权限（支持离线玩家） |
-| GET | `/api/groups` | 分组列表（含权限节点与成员数） |
-| POST | `/api/groups` | `{"name":"vip","prefix":"&6[VIP]","weight":10}` |
-| PUT | `/api/groups/{name}` | 更新 `prefix` / `weight` |
+| GET | `/api/groups` | 分组列表（含父组、子组、权限节点与成员数） |
+| POST | `/api/groups` | `{"name":"vip","prefix":"&6[VIP]","weight":10,"parent":"default"}` |
+| PUT | `/api/groups/{name}` | 更新 `prefix` / `weight` / `parent`（父组非法或成环返回 400） |
 | DELETE | `/api/groups/{name}` | 删除分组 |
 | POST | `/api/groups/{name}/permissions` | `{"permission":"plu.fly","action":"add"}` |
-| POST DELETE | `/api/groups/{name}/players/{player}` | 玩家入组 / 离组 |
+| GET | `/api/groups/{name}/players` | 分组成员列表（uuid、名称、是否在线） |
+| POST DELETE | `/api/groups/{name}/players/{player}` | 玩家入组 / 离组（支持玩家名或 UUID） |
 | GET | `/api/homes/{player}` | 家列表与上限 |
 | GET | `/api/market` | 上架列表（含 `available` 表示经济是否可用） |
 | DELETE | `/api/market/{id}` | 删除上架 |
@@ -578,27 +591,32 @@ flowchart LR
 ### 规则
 
 - 一个玩家可属于多个组，**权重最高**的组为主分组（决定展示前缀）
-- 组权限节点为字符串，前缀 `-` 表示否定节点（如 `-plu.god`）
-- 权限通过 `PermissionAttachment` 注入；修改分组或权限会**立即对在线成员重新应用**
+- 支持**父子组继承**：子组自动获得父组的全部权限，可多级继承；设置会形成循环的父组会被拒绝
+- 生效顺序：权重高的分组优先，同一分组内**子组优先于父组**；同一节点先出现者生效，因此可用 `-` 否定节点覆盖低权重 / 父组的允许节点（如 `-plu.god`）
+- 分组前缀为空时自动使用父组前缀；聊天前缀显示需开启 `chat.enabled` 并配置 `chat.format`（默认关闭，不影响原版聊天）
+- 权限通过 `PermissionAttachment` 注入；修改分组、权限、继承关系或 `/plureload` 后会**立即对在线成员重新应用**
 - `default` 组不可删除，未显式分组的玩家默认属于 `default`
 - 分组名限制：小写字母、数字、下划线、连字符，最长 32 位
+- 数据库模式下会自动为旧版本 `plu_groups` 表补齐 `parent` 列（启动日志可见 `Database migration`）
 
 ### 命令
 
 | 命令 | 权限 | 说明 |
 |------|------|------|
-| `/group list` | `plu.group` | 列出所有分组（权重、前缀、节点数） |
-| `/group info <组名>` | `plu.group` | 查看某分组的全部权限节点 |
-| `/group check [玩家]` | `plu.group` | 查看玩家所属分组、主分组、生效权限数 |
-| `/group create <组名> [前缀] [权重]` | `plu.group.admin` | 创建分组 |
-| `/group delete <组名>` | `plu.group.admin` | 删除分组（default 受保护） |
-| `/group prefix <组名> [前缀]` | `plu.group.admin` | 设置前缀，留空清除 |
-| `/group weight <组名> <权重>` | `plu.group.admin` | 设置权重 |
+| `/group list` | `plu.group` | 列出所有分组（权重、前缀、父组、节点数） |
+| `/group info <组名>` | `plu.group` | 查看分组详情、继承链、子组、成员数与全部权限节点 |
+| `/group members <组名>` | `plu.group` | 查看分组成员（在线 / 离线） |
+| `/group check [玩家]` | `plu.group` | 查看玩家所属分组、主分组、继承链、生效权限数 |
+| `/group create <组名> [前缀] [权重] [父组]` | `plu.group.admin` | 创建分组 |
+| `/group delete <组名>` | `plu.group.admin` | 删除分组（default 受保护，子组自动解除继承） |
+| `/group prefix <组名> [前缀]` | `plu.group.admin` | 设置前缀，留空清除（回退到父组前缀） |
+| `/group weight <组名> <权重>` | `plu.group.admin` | 设置权重（决定主分组与权限优先级） |
+| `/group parent <组名> [父组\|none]` | `plu.group.admin` | 查看 / 设置父组继承，`none` 清除 |
 | `/group perm <组名> <add\|remove> <节点>` | `plu.group.admin` | 增删权限节点 |
 | `/group add <玩家> <组名>` | `plu.group.admin` | 玩家加入分组 |
 | `/group remove <玩家> <组名>` | `plu.group.admin` | 玩家移出分组 |
 
-别名：`/groups`、`/rank`。
+别名：`/groups`、`/rank`。子命令、分组名与权限节点均支持 Tab 补全。
 
 ### 示例
 
@@ -609,9 +627,15 @@ flowchart LR
 /group perm vip add plu.home.limit.vip
 /group add Steve vip
 
-# 查看结果
-/group info vip
-/group check Steve
+# 创建会员组并继承 VIP 权限（只额外加节点）
+/group create member &e[MEM] 5 vip
+/group perm member add plu.kit.vip
+/group add Alex member
+
+# 查看继承关系与成员
+/group info member
+/group members vip
+/group check Alex
 ```
 
 ### 与 LuckPerms 共存
@@ -1289,7 +1313,7 @@ NPC 数据保存在 `plugins/PluEssentials/npcs.yml`（或 MySQL `plu_npcs`）�
 | `/setwarp <name>` | — | `plu.setwarp` | 创建地标 |
 | `/delwarp <name>` | — | `plu.delwarp` | 删除地标 |
 | `/plureload` | — | `plu.reload` | 重载配置与全部管理器 |
-| `/group <list\|info\|create\|delete\|prefix\|weight\|perm\|add\|remove\|check>` | `/rank` | `plu.group` / `plu.group.admin` | 内置权限组管理 |
+| `/group <list\|info\|members\|create\|delete\|prefix\|weight\|parent\|perm\|add\|remove\|check>` | `/rank` | `plu.group` / `plu.group.admin` | 内置权限组管理 |
 | `/redeem create <兑换码\|#> <金额> [次数] [时长]` | — | `plu.redeem.admin` | 创建兑换码 |
 | `/redeem list` / `toggle` / `delete` | — | `plu.redeem.admin` | 兑换码管理 |
 | `/npc create <名称> [类型]` | — | `plu.npc.admin` | 在当前位置创建 NPC |
@@ -1580,7 +1604,7 @@ database:
 | `plu_redeem_codes` | code, amount, max_uses, used_count, expires, created, creator, enabled | 兑换码 |
 | `plu_redeem_uses` | code, uuid, used_at | 兑换记录（防重复） |
 | `plu_balances` | uuid, name, balance, updated | 内置经济余额 |
-| `plu_groups` | name, prefix, weight, permissions | 权限组定义（权限为逗号分隔） |
+| `plu_groups` | name, prefix, weight, permissions, parent | 权限组定义（权限为逗号分隔，parent 为父组） |
 | `plu_player_groups` | uuid, group_name | 玩家与分组的关联 |
 | `plu_pay_orders` | no, uuid, player, package_id, amount_fen, coins, status, created, paid_at, openid, prepay_id, transaction_id | 充值订单 |
 | `plu_nicknames` | uuid, name, nick, updated | 中文昵称 |

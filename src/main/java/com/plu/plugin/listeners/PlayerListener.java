@@ -94,6 +94,27 @@ public class PlayerListener implements Listener {
                 event.getMessage());
     }
 
+    /** 可选的聊天格式：支持分组前缀、昵称等占位符。 */
+    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+    public void onChatFormat(AsyncPlayerChatEvent event) {
+        if (!plugin.getConfig().getBoolean("chat.enabled", false)) return;
+        String format = plugin.getConfig().getString("chat.format", "");
+        if (format == null || format.isBlank()) return;
+
+        Player player = event.getPlayer();
+        String prefix = plugin.getGroupManager().getPrefix(player.getUniqueId());
+        String nick = plugin.getNicknameManager().display(player.getUniqueId());
+        String out = format
+                .replace("{prefix}", prefix == null ? "" : prefix)
+                .replace("{group}", plugin.getGroupManager().getPrimaryGroup(player.getUniqueId()))
+                .replace("{nick}", nick == null || nick.isEmpty() ? player.getName() : nick)
+                .replace("{name}", player.getName())
+                .replace("{display_name}", player.getDisplayName());
+        // Bukkit 用 String.format 渲染聊天格式：先转义 %，再把 {message} 换成消息参数
+        out = out.replace("%", "%%").replace("{message}", "%2$s");
+        event.setFormat(Msg.color(out));
+    }
+
     @EventHandler
     public void onInventoryClose(InventoryCloseEvent event) {
         if (event.getPlayer() instanceof Player p) {

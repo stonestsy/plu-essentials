@@ -913,3 +913,12 @@ world,x,y,z (与玩家二选一)	world,x,y,z (or use a player)
 ，原因: 	, reason: 
 ，时长: 	, duration: 
 ，物品已退回背包。	; the item was returned to your inventory.
+不继承	No inheritance
+分组成员 - 	Group members - 
+添加失败	Add failed
+搜索权限节点	Search permissions
+暂无成员	No members
+父组	Parent
+子组: 	Children: 
+继承链: 	Inheritance chain: 
+

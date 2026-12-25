@@ -10,12 +10,18 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.entity.Player;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /** 内置权限组管理命令。 */
-public class GroupCommand implements CommandExecutor {
+public class GroupCommand implements CommandExecutor, TabCompleter {
 
     private final Main plugin;
 
@@ -33,10 +39,12 @@ public class GroupCommand implements CommandExecutor {
         switch (sub) {
             case "list" -> list(sender, gm);
             case "info" -> info(sender, gm, args);
+            case "members" -> members(sender, gm, args);
             case "create" -> create(sender, gm, args);
             case "delete" -> delete(sender, gm, args);
             case "prefix" -> prefix(sender, gm, args);
             case "weight" -> weight(sender, gm, args);
+            case "parent" -> parent(sender, gm, args);
             case "perm" -> perm(sender, gm, args);
             case "add" -> addPlayer(sender, gm, args);
             case "remove" -> removePlayer(sender, gm, args);
@@ -59,8 +67,12 @@ public class GroupCommand implements CommandExecutor {
     private void list(CommandSender sender, GroupManager gm) {
         Msg.send(sender, plugin.getPrefix() + "&e权限组 (" + gm.groupCount() + "):");
         for (GroupManager.Group g : gm.getAll()) {
+            String parent = g.parent == null
+                    ? Lang.pick("&8无", "&8none")
+                    : "&f" + g.parent;
             Msg.send(sender, "  &f" + g.name + " &7- 权重 &e" + g.weight
                     + " &7| 前缀 " + (g.prefix == null || g.prefix.isEmpty() ? "&8无" : "&f" + g.prefix)
+                    + " &7| 父组 " + parent
                     + " &7| 权限节点 &e" + g.permissions.size());
         }
     }
@@ -72,6 +84,18 @@ public class GroupCommand implements CommandExecutor {
         Msg.send(sender, plugin.getPrefix() + "&e分组: &f" + g.name);
         Msg.send(sender, "  &7权重: &f" + g.weight);
         Msg.send(sender, "  &7前缀: &f" + (g.prefix == null || g.prefix.isEmpty() ? "无" : g.prefix));
+        Msg.send(sender, "  &7父组: " + (g.parent == null
+                ? Lang.pick("&8无", "&8none")
+                : "&f" + g.parent));
+        List<String> chain = gm.getInheritanceChain(g.name);
+        if (!chain.isEmpty()) {
+            Msg.send(sender, "  &7继承链: &f" + String.join(" &7→ &f", chain));
+        }
+        List<String> children = gm.getChildren(g.name);
+        if (!children.isEmpty()) {
+            Msg.send(sender, "  &7子组: &f" + String.join("&7, &f", children));
+        }
+        Msg.send(sender, "  &7成员: &e" + gm.memberCount(g.name));
         if (g.permissions.isEmpty()) {
             Msg.send(sender, "  &7权限节点: &8无");
         } else {
@@ -82,10 +106,34 @@ public class GroupCommand implements CommandExecutor {
         }
     }
 
+    private void members(CommandSender sender, GroupManager gm, String[] args) {
+        if (args.length < 2) {
+            Msg.send(sender, plugin.getPrefix() + "&c用法: /group members <组名>");
+            return;
+        }
+        GroupManager.Group g = gm.get(args[1]);
+        if (g == null) { Msg.send(sender, plugin.getPrefix() + "&c分组不存在。"); return; }
+        List<UUID> members = gm.getMembers(g.name);
+        Msg.send(sender, plugin.getPrefix() + Lang.pick(
+                "&e" + g.name + " &7成员 (&e" + members.size() + "&7):",
+                "&e" + g.name + " &7members (&e" + members.size() + "&7):"));
+        if (members.isEmpty()) {
+            Msg.send(sender, Lang.pick("  &8该分组暂无显式成员。", "  &8This group has no explicit members."));
+            return;
+        }
+        for (UUID uuid : members) {
+            boolean online = Bukkit.getPlayer(uuid) != null;
+            Msg.send(sender, "  &f" + gm.displayName(uuid)
+                    + (online ? Lang.pick(" &a[在线]", " &a[online]") : Lang.pick(" &8[离线]", " &8[offline]")));
+        }
+        Msg.send(sender, Lang.pick("  &8未显式加入任何分组的玩家属于 default 组。",
+                "  &8Players not in any explicit group belong to default."));
+    }
+
     private void create(CommandSender sender, GroupManager gm, String[] args) {
         if (!requireAdmin(sender)) return;
         if (args.length < 2) {
-            Msg.send(sender, plugin.getPrefix() + "&c用法: /group create <组名> [前缀] [权重]");
+            Msg.send(sender, plugin.getPrefix() + "&c用法: /group create <组名> [前缀] [权重] [父组]");
             return;
         }
         String prefix = args.length > 2 ? args[2] : "";
@@ -94,7 +142,12 @@ public class GroupCommand implements CommandExecutor {
             try { weight = Integer.parseInt(args[3]); }
             catch (Exception e) { Msg.send(sender, plugin.getPrefix() + "&c权重必须是整数。"); return; }
         }
-        GroupManager.Group g = gm.create(args[1], prefix, weight);
+        String parent = args.length > 4 ? args[4] : null;
+        if (parent != null && gm.get(parent) == null) {
+            Msg.send(sender, plugin.getPrefix() + "&c父组不存在。");
+            return;
+        }
+        GroupManager.Group g = gm.create(args[1], prefix, weight, parent);
         if (g == null) {
             Msg.send(sender, plugin.getPrefix() + "&c创建失败：名称非法（仅限 a-z 0-9 _ -，最长 32）或已存在。");
             return;
@@ -119,7 +172,7 @@ public class GroupCommand implements CommandExecutor {
             return;
         }
         String prefix = args.length > 2
-                ? String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length))
+                ? String.join(" ", Arrays.copyOfRange(args, 2, args.length))
                 : "";
         if (!gm.setPrefix(args[1], prefix)) {
             Msg.send(sender, plugin.getPrefix() + "&c分组不存在。");
@@ -142,6 +195,40 @@ public class GroupCommand implements CommandExecutor {
             return;
         }
         Msg.send(sender, plugin.getPrefix() + "&a已将 &e" + args[1].toLowerCase() + " &a的权重设为 &e" + weight);
+    }
+
+    private void parent(CommandSender sender, GroupManager gm, String[] args) {
+        if (args.length < 2) {
+            Msg.send(sender, plugin.getPrefix() + "&c用法: /group parent <组名> [父组|none]");
+            return;
+        }
+        GroupManager.Group g = gm.get(args[1]);
+        if (g == null) { Msg.send(sender, plugin.getPrefix() + "&c分组不存在。"); return; }
+        if (args.length < 3) {
+            Msg.send(sender, plugin.getPrefix() + Lang.pick(
+                    "&e" + g.name + " &7的父组: " + (g.parent == null ? "&8无" : "&f" + g.parent),
+                    "&e" + g.name + " &7parent: " + (g.parent == null ? "&8none" : "&f" + g.parent)));
+            List<String> children = gm.getChildren(g.name);
+            if (!children.isEmpty()) {
+                Msg.send(sender, "  &7子组: &f" + String.join("&7, &f", children));
+            }
+            return;
+        }
+        if (!requireAdmin(sender)) return;
+        if (!gm.setParent(args[1], args[2])) {
+            Msg.send(sender, plugin.getPrefix() + Lang.pick(
+                    "&c设置失败：父组不存在、与原父组相同，或会形成循环继承。",
+                    "&cFailed: parent does not exist, equals the current parent, or would create a cycle."));
+            return;
+        }
+        String parentName = gm.getParent(args[1]);
+        Msg.send(sender, plugin.getPrefix() + Lang.pick(
+                parentName == null
+                        ? "&a已清除 &e" + g.name + " &a的父组。"
+                        : "&a已设置 &e" + g.name + " &a的父组为 &e" + parentName,
+                parentName == null
+                        ? "&aCleared the parent of &e" + g.name
+                        : "&aSet parent of &e" + g.name + " &ato &e" + parentName));
     }
 
     private void perm(CommandSender sender, GroupManager gm, String[] args) {
@@ -210,7 +297,7 @@ public class GroupCommand implements CommandExecutor {
 
     private void check(CommandSender sender, GroupManager gm, String[] args) {
         if (args.length < 2) {
-            if (!(sender instanceof org.bukkit.entity.Player p)) {
+            if (!(sender instanceof Player p)) {
                 Msg.send(sender, plugin.getPrefix() + "&c用法: /group check <玩家>");
                 return;
             }
@@ -225,8 +312,13 @@ public class GroupCommand implements CommandExecutor {
     private void printPlayer(CommandSender sender, GroupManager gm, UUID uuid, String name) {
         List<String> list = gm.getGroups(uuid);
         Msg.send(sender, plugin.getPrefix() + "&e" + name + " &7的分组: &f" + String.join("&7, &f", list));
-        Msg.send(sender, "  &7主分组: &f" + gm.getPrimaryGroup(uuid)
+        String primary = gm.getPrimaryGroup(uuid);
+        Msg.send(sender, "  &7主分组: &f" + primary
                 + " &7| 前缀: " + (gm.getPrefix(uuid).isEmpty() ? "&8无" : "&f" + gm.getPrefix(uuid)));
+        List<String> chain = gm.getInheritanceChain(primary);
+        if (!chain.isEmpty()) {
+            Msg.send(sender, "  &7继承链: &f" + String.join(" &7→ &f", chain));
+        }
         int count = gm.effectivePermissions(uuid).size();
         Msg.send(sender, "  &7生效权限节点: &e" + count);
         if (Bukkit.getPlayer(uuid) == null) {
@@ -238,15 +330,85 @@ public class GroupCommand implements CommandExecutor {
         Msg.send(sender, plugin.getPrefix() + "&6内置权限组");
         Msg.send(sender, "  &e/group list &7- 查看所有分组");
         Msg.send(sender, "  &e/group info <组名> &7- 查看分组详情与权限");
+        Msg.send(sender, "  &e/group members <组名> &7- 查看分组成员");
         Msg.send(sender, "  &e/group check [玩家] &7- 查看玩家分组与生效权限数");
         if (sender.hasPermission("plu.group.admin")) {
-            Msg.send(sender, "  &e/group create <组名> [前缀] [权重] &7- 创建");
+            Msg.send(sender, "  &e/group create <组名> [前缀] [权重] [父组] &7- 创建");
             Msg.send(sender, "  &e/group delete <组名> &7- 删除");
             Msg.send(sender, "  &e/group prefix <组名> [前缀] &7- 设置前缀");
             Msg.send(sender, "  &e/group weight <组名> <权重> &7- 设置权重（决定主分组）");
+            Msg.send(sender, "  &e/group parent <组名> [父组|none] &7- 设置/查看父组继承");
             Msg.send(sender, "  &e/group perm <组名> <add|remove> <权限节点> &7- 增删权限");
             Msg.send(sender, "  &e/group add <玩家> <组名> &7- 玩家入组");
             Msg.send(sender, "  &e/group remove <玩家> <组名> &7- 玩家离组");
         }
+    }
+
+    // ---------------- Tab 补全 ----------------
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        GroupManager gm = plugin.getGroupManager();
+        if (args.length == 1) {
+            return filter(List.of("list", "info", "members", "check",
+                    "create", "delete", "prefix", "weight", "parent", "perm", "add", "remove"), args[0]);
+        }
+        String sub = args[0].toLowerCase(Locale.ROOT);
+        if (args.length == 2) {
+            return switch (sub) {
+                case "info", "members", "delete", "prefix", "weight", "parent", "perm" ->
+                        filter(groupNames(gm), args[1]);
+                case "add", "remove", "check" -> filter(onlineNames(), args[1]);
+                default -> List.of();
+            };
+        }
+        if (args.length == 3) {
+            if (sub.equals("perm")) return filter(List.of("add", "remove"), args[2]);
+            if (sub.equals("parent")) {
+                List<String> names = groupNames(gm);
+                names.remove(args[1].toLowerCase(Locale.ROOT));
+                names.add("none");
+                return filter(names, args[2]);
+            }
+            if (sub.equals("add") || sub.equals("remove")) return filter(groupNames(gm), args[2]);
+        }
+        if (args.length == 4 && sub.equals("perm")) {
+            return filter(permissionNodes(), args[3]);
+        }
+        return List.of();
+    }
+
+    private List<String> groupNames(GroupManager gm) {
+        List<String> names = new ArrayList<>();
+        for (GroupManager.Group g : gm.getAll()) names.add(g.name);
+        Collections.sort(names);
+        return names;
+    }
+
+    private List<String> onlineNames() {
+        List<String> names = new ArrayList<>();
+        for (Player p : Bukkit.getOnlinePlayers()) names.add(p.getName());
+        Collections.sort(names);
+        return names;
+    }
+
+    private List<String> permissionNodes() {
+        List<String> names = new ArrayList<>();
+        try {
+            for (org.bukkit.permissions.Permission p : plugin.getDescription().getPermissions()) {
+                names.add(p.getName());
+            }
+        } catch (Exception ignored) {}
+        Collections.sort(names);
+        return names;
+    }
+
+    private List<String> filter(List<String> options, String prefix) {
+        String p = prefix == null ? "" : prefix.toLowerCase(Locale.ROOT);
+        List<String> out = new ArrayList<>();
+        for (String option : options) {
+            if (option.toLowerCase(Locale.ROOT).startsWith(p)) out.add(option);
+        }
+        return out;
     }
 }

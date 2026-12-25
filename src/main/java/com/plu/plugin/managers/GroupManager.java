@@ -12,19 +12,39 @@ import org.bukkit.permissions.PermissionAttachment;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.*;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArraySet;
 
 /**
- * 内置权限组系统：分组、组权限、玩家分组，并把组权限注入 Bukkit 权限体系。
+ * 内置权限组系统：分组、组权限、父子组继承、玩家分组，并把组权限注入 Bukkit 权限体系。
  * 不依赖 LuckPerms 或任何外部权限插件。
+ *
+ * 权限解析规则：玩家所属分组按权重从高到低依次生效，同一分组内子组优先于父组，
+ * 同一节点先出现者生效（"-" 前缀表示否定），因此高权重分组可以覆盖低权重分组的节点。
  */
 public class GroupManager {
 
     public static class Group {
         public final String name;
-        public String prefix;
-        public int weight;
-        public final Set<String> permissions = new LinkedHashSet<>();
+        public volatile String prefix;
+        public volatile int weight;
+        /** 父组名（小写），null 表示不继承任何分组。 */
+        public volatile String parent;
+        /** CopyOnWriteArraySet：保留添加顺序（决定同级节点的否定优先级），且可在 Web 线程安全遍历。 */
+        public final Set<String> permissions = new CopyOnWriteArraySet<>();
 
         public Group(String name) { this.name = name; }
     }
@@ -36,9 +56,9 @@ public class GroupManager {
     private final File file;
     private FileConfiguration data;
 
-    private final Map<String, Group> groups = new LinkedHashMap<>();
-    private final Map<UUID, Set<String>> playerGroups = new HashMap<>();
-    private final Map<UUID, PermissionAttachment> attachments = new HashMap<>();
+    private final Map<String, Group> groups = new ConcurrentHashMap<>();
+    private final Map<UUID, Set<String>> playerGroups = new ConcurrentHashMap<>();
+    private final Map<UUID, PermissionAttachment> attachments = new ConcurrentHashMap<>();
 
     public GroupManager(Main plugin, DatabaseManager db) {
         this.plugin = plugin;
@@ -49,27 +69,33 @@ public class GroupManager {
     // ---------------- 生命周期 ----------------
 
     public void load() {
+        // 先摘掉在线玩家身上的旧权限，避免重载后继续使用过期节点
+        if (Bukkit.isPrimaryThread()) {
+            for (Player player : Bukkit.getOnlinePlayers()) clear(player);
+        }
+        attachments.clear();
         groups.clear();
         playerGroups.clear();
+        data = null;
 
         if (db.isEnabled()) {
             try {
-                for (Object[] r : db.query("SELECT name,prefix,weight,permissions FROM " + db.getPrefix() + "groups")) {
-                    Group g = new Group((String) r[0]);
+                for (Object[] r : db.query("SELECT name,prefix,weight,permissions,parent FROM " + db.getPrefix() + "groups")) {
+                    Group g = new Group(String.valueOf(r[0]).toLowerCase(Locale.ROOT));
                     g.prefix = r[1] == null ? "" : (String) r[1];
                     g.weight = Values.asInt(r[2], 0);
                     g.permissions.addAll(splitPermissions((String) r[3]));
-                    groups.put(g.name.toLowerCase(Locale.ROOT), g);
+                    g.parent = normalizeGroupName(r[4] == null ? null : String.valueOf(r[4]));
+                    groups.put(g.name, g);
                 }
                 for (Object[] r : db.query("SELECT uuid,group_name FROM " + db.getPrefix() + "player_groups")) {
                     try {
                         UUID uuid = UUID.fromString((String) r[0]);
-                        playerGroups.computeIfAbsent(uuid, k -> new LinkedHashSet<>())
-                                .add(String.valueOf(r[1]).toLowerCase(Locale.ROOT));
+                        memberSet(uuid).add(String.valueOf(r[1]).toLowerCase(Locale.ROOT));
                     } catch (IllegalArgumentException ignored) {}
                 }
             } catch (Exception e) {
-                plugin.getLogger().warning("Failed to load groups from MySQL: " + e.getMessage());
+                plugin.getLogger().warning("Failed to load groups from database: " + e.getMessage());
             }
         } else if (file.exists()) {
             data = YamlConfiguration.loadConfiguration(file);
@@ -79,6 +105,7 @@ public class GroupManager {
                     Group g = new Group(key.toLowerCase(Locale.ROOT));
                     g.prefix = gs.getString(key + ".prefix", "");
                     g.weight = gs.getInt(key + ".weight", 0);
+                    g.parent = normalizeGroupName(gs.getString(key + ".parent"));
                     g.permissions.addAll(gs.getStringList(key + ".permissions"));
                     groups.put(g.name, g);
                 }
@@ -88,9 +115,12 @@ public class GroupManager {
                 for (String key : ps.getKeys(false)) {
                     try {
                         UUID uuid = UUID.fromString(key);
-                        Set<String> set = new LinkedHashSet<>();
-                        for (String n : ps.getStringList(key)) set.add(n.toLowerCase(Locale.ROOT));
-                        if (!set.isEmpty()) playerGroups.put(uuid, set);
+                        Set<String> set = memberSet(uuid);
+                        for (String n : ps.getStringList(key)) {
+                            String name = normalizeGroupName(n);
+                            if (name != null) set.add(name);
+                        }
+                        if (set.isEmpty()) playerGroups.remove(uuid);
                     } catch (IllegalArgumentException ignored) {}
                 }
             }
@@ -104,6 +134,19 @@ public class GroupManager {
             groups.put(DEFAULT_GROUP, def);
             persistGroup(def);
         }
+
+        // 继承关系指向不存在的分组时清理
+        boolean changed = false;
+        for (Group g : groups.values()) {
+            if (g.parent != null && !groups.containsKey(g.parent)) {
+                g.parent = null;
+                persistGroup(g);
+                changed = true;
+            }
+        }
+        if (changed) plugin.getLogger().info("Cleared invalid group parents (target group missing).");
+
+        applyOnline();
     }
 
     public void flush() {
@@ -115,12 +158,12 @@ public class GroupManager {
 
     public Collection<Group> getAll() {
         List<Group> list = new ArrayList<>(groups.values());
-        list.sort((a, b) -> Integer.compare(b.weight, a.weight));
+        list.sort(Comparator.comparingInt((Group g) -> -g.weight).thenComparing(g -> g.name));
         return list;
     }
 
     public Group get(String name) {
-        return name == null ? null : groups.get(name.toLowerCase(Locale.ROOT));
+        return name == null ? null : groups.get(name.trim().toLowerCase(Locale.ROOT));
     }
 
     public boolean exists(String name) {
@@ -129,16 +172,25 @@ public class GroupManager {
 
     /** 创建分组；名称非法或已存在返回 null。 */
     public Group create(String name, String prefix, int weight) {
+        return create(name, prefix, weight, null);
+    }
+
+    /** 创建分组并指定父组；名称非法、已存在或父组不存在返回 null。 */
+    public Group create(String name, String prefix, int weight, String parentName) {
         if (name == null) return null;
         String key = name.trim().toLowerCase(Locale.ROOT);
         if (key.isEmpty() || !key.matches("[a-z0-9_\\-]{1,32}")) return null;
         if (groups.containsKey(key)) return null;
+        String parent = normalizeGroupName(parentName);
+        if (parent != null && !groups.containsKey(parent)) return null;
 
         Group g = new Group(key);
         g.prefix = prefix == null ? "" : prefix;
         g.weight = weight;
+        g.parent = parent;
         groups.put(key, g);
         persistGroup(g);
+        refreshAffected(key);
         return g;
     }
 
@@ -152,6 +204,13 @@ public class GroupManager {
         for (Map.Entry<UUID, Set<String>> e : playerGroups.entrySet()) {
             if (e.getValue().remove(key)) affected.add(e.getKey());
         }
+        // 继承该分组的子组改为不继承
+        for (Group g : groups.values()) {
+            if (key.equals(g.parent)) {
+                g.parent = null;
+                persistGroup(g);
+            }
+        }
         if (db.isEnabled()) {
             try {
                 db.update("DELETE FROM " + db.getPrefix() + "groups WHERE name=?", key);
@@ -164,6 +223,7 @@ public class GroupManager {
             Player p = Bukkit.getPlayer(uuid);
             if (p != null) applyTo(p);
         }
+        applyOnline();
         return true;
     }
 
@@ -172,6 +232,7 @@ public class GroupManager {
         if (g == null) return false;
         g.prefix = prefix == null ? "" : prefix;
         persistGroup(g);
+        applyOnline();
         return true;
     }
 
@@ -180,6 +241,66 @@ public class GroupManager {
         if (g == null) return false;
         g.weight = weight;
         persistGroup(g);
+        applyOnline();
+        return true;
+    }
+
+    // ---------------- 父子组继承 ----------------
+
+    public String getParent(String name) {
+        Group g = get(name);
+        return g == null ? null : g.parent;
+    }
+
+    /** 直接子组名称（按权重降序）。 */
+    public List<String> getChildren(String name) {
+        String key = normalizeGroupName(name);
+        List<Group> list = new ArrayList<>();
+        if (key == null) return new ArrayList<>();
+        for (Group g : groups.values()) {
+            if (key.equals(g.parent)) list.add(g);
+        }
+        list.sort(Comparator.comparingInt((Group g) -> -g.weight).thenComparing(g -> g.name));
+        List<String> names = new ArrayList<>();
+        for (Group g : list) names.add(g.name);
+        return names;
+    }
+
+    /** 从当前分组向上的继承链（不含自身）。 */
+    public List<String> getInheritanceChain(String name) {
+        List<String> chain = new ArrayList<>();
+        Group g = get(name);
+        Set<String> seen = new HashSet<>();
+        while (g != null && g.parent != null && seen.add(g.name)) {
+            g = groups.get(g.parent);
+            if (g == null) break;
+            chain.add(g.name);
+        }
+        return chain;
+    }
+
+    /** 设置父组；parentName 为 null / 空 / "none" 时清除继承，形成循环继承时返回 false。 */
+    public boolean setParent(String name, String parentName) {
+        Group g = get(name);
+        if (g == null) return false;
+        String parent = normalizeGroupName(parentName);
+        if (parent != null) {
+            if (parent.equals(g.name)) return false;
+            Group pg = groups.get(parent);
+            if (pg == null) return false;
+            // 循环检测：沿目标父组的继承链向上，若回到自己则拒绝
+            Set<String> seen = new HashSet<>();
+            seen.add(pg.name);
+            String cur = pg.parent;
+            while (cur != null && seen.add(cur)) {
+                if (cur.equals(g.name)) return false;
+                Group next = groups.get(cur);
+                cur = next == null ? null : next.parent;
+            }
+        }
+        g.parent = parent;
+        persistGroup(g);
+        refreshAffected(g.name);
         return true;
     }
 
@@ -192,7 +313,7 @@ public class GroupManager {
         if (perm.isEmpty()) return false;
         if (!g.permissions.add(perm)) return false;
         persistGroup(g);
-        refreshMembers(g.name);
+        refreshAffected(g.name);
         return true;
     }
 
@@ -201,7 +322,7 @@ public class GroupManager {
         if (g == null || permission == null) return false;
         if (!g.permissions.remove(permission.trim())) return false;
         persistGroup(g);
-        refreshMembers(g.name);
+        refreshAffected(g.name);
         return true;
     }
 
@@ -210,8 +331,7 @@ public class GroupManager {
     public boolean addPlayer(UUID uuid, String groupName) {
         Group g = get(groupName);
         if (uuid == null || g == null) return false;
-        Set<String> set = playerGroups.computeIfAbsent(uuid, k -> new LinkedHashSet<>());
-        if (!set.add(g.name)) return false;
+        if (!memberSet(uuid).add(g.name)) return false;
         persistPlayerGroups(uuid);
         Player p = Bukkit.getPlayer(uuid);
         if (p != null) applyTo(p);
@@ -230,7 +350,7 @@ public class GroupManager {
         return true;
     }
 
-    /** 玩家所属分组（按权重降序）。 */
+    /** 玩家显式所属分组（按权重降序）。 */
     public List<String> getGroups(UUID uuid) {
         Set<String> set = playerGroups.get(uuid);
         if (set == null || set.isEmpty()) return new ArrayList<>(List.of(DEFAULT_GROUP));
@@ -240,7 +360,7 @@ public class GroupManager {
             if (g != null) list.add(g);
         }
         if (list.isEmpty()) return new ArrayList<>(List.of(DEFAULT_GROUP));
-        list.sort((a, b) -> Integer.compare(b.weight, a.weight));
+        list.sort(Comparator.comparingInt((Group g) -> -g.weight).thenComparing(g -> g.name));
         List<String> names = new ArrayList<>();
         for (Group g : list) names.add(g.name);
         return names;
@@ -252,27 +372,83 @@ public class GroupManager {
         return list.isEmpty() ? DEFAULT_GROUP : list.get(0);
     }
 
+    /** 分组前缀：自身为空时向上查找父组前缀。 */
     public String getPrefix(UUID uuid) {
         Group g = get(getPrimaryGroup(uuid));
-        return g == null || g.prefix == null ? "" : g.prefix;
+        Set<String> seen = new HashSet<>();
+        while (g != null && seen.add(g.name)) {
+            if (g.prefix != null && !g.prefix.isEmpty()) return g.prefix;
+            g = g.parent == null ? null : groups.get(g.parent);
+        }
+        return "";
     }
 
-    /** 玩家通过分组获得的全部权限（含 "-" 前缀的否定节点）。 */
+    /** 玩家通过分组（含继承）获得的全部权限，"-" 前缀表示否定节点。 */
     public Set<String> effectivePermissions(UUID uuid) {
-        Set<String> result = new LinkedHashSet<>();
+        Map<String, Boolean> resolved = new LinkedHashMap<>();
+        for (Group g : orderedGroups(uuid)) {
+            collectPermissions(g, resolved, new HashSet<>());
+        }
+        Set<String> out = new LinkedHashSet<>();
+        for (Map.Entry<String, Boolean> e : resolved.entrySet()) {
+            out.add(e.getValue() ? e.getKey() : "-" + e.getKey());
+        }
+        return out;
+    }
+
+    /**
+     * 生效顺序：玩家分组按权重从高到低，每个分组自身节点优先于其父组。
+     * 先出现的节点会被保留，从而实现"高权重覆盖低权重、子组覆盖父组"。
+     */
+    private List<Group> orderedGroups(UUID uuid) {
+        Set<String> names = new LinkedHashSet<>();
         Set<String> set = playerGroups.get(uuid);
-        List<String> names = new ArrayList<>();
         if (set != null) names.addAll(set);
         names.add(DEFAULT_GROUP);
+
+        List<Group> roots = new ArrayList<>();
         for (String name : names) {
             Group g = groups.get(name);
-            if (g != null) result.addAll(g.permissions);
+            if (g != null) roots.add(g);
         }
-        return result;
+        roots.sort(Comparator.comparingInt((Group g) -> -g.weight).thenComparing(g -> g.name));
+
+        List<Group> ordered = new ArrayList<>();
+        Set<String> visited = new HashSet<>();
+        for (Group g : roots) appendChain(g, ordered, visited);
+        return ordered;
     }
 
-    /** 把分组权限注入玩家（覆盖上一次注入）。 */
+    private void appendChain(Group g, List<Group> out, Set<String> visited) {
+        Group cur = g;
+        int guard = 0;
+        while (cur != null && visited.add(cur.name) && guard++ < 64) {
+            out.add(cur);
+            cur = cur.parent == null ? null : groups.get(cur.parent);
+        }
+    }
+
+    private void collectPermissions(Group g, Map<String, Boolean> resolved, Set<String> visited) {
+        if (g == null || !visited.add(g.name)) return;
+        for (String raw : g.permissions) {
+            if (raw == null) continue;
+            String perm = raw.trim();
+            if (perm.isEmpty()) continue;
+            boolean deny = perm.startsWith("-");
+            String node = deny ? perm.substring(1).trim() : perm;
+            if (node.isEmpty()) continue;
+            resolved.putIfAbsent(node, !deny);
+        }
+        if (g.parent != null) collectPermissions(groups.get(g.parent), resolved, visited);
+    }
+
+    /** 把分组权限注入玩家（覆盖上一次注入），非主线程调用时自动切回主线程。 */
     public void applyTo(Player player) {
+        if (player == null || !player.isOnline()) return;
+        if (!Bukkit.isPrimaryThread()) {
+            Bukkit.getScheduler().runTask(plugin, () -> applyTo(player));
+            return;
+        }
         clear(player);
         Set<String> perms = effectivePermissions(player.getUniqueId());
         if (perms.isEmpty()) return;
@@ -294,11 +470,29 @@ public class GroupManager {
     }
 
     public void clear(Player player) {
+        if (player == null) return;
         PermissionAttachment old = attachments.remove(player.getUniqueId());
         if (old == null) return;
+        if (!Bukkit.isPrimaryThread()) {
+            Bukkit.getScheduler().runTask(plugin, () -> removeAttachment(player, old));
+            return;
+        }
+        removeAttachment(player, old);
+    }
+
+    private void removeAttachment(Player player, PermissionAttachment attachment) {
         try {
-            player.removeAttachment(old);
+            player.removeAttachment(attachment);
         } catch (Exception ignored) {}
+    }
+
+    /** 重新应用在线玩家权限（重载配置 / 分组结构变化后调用）。 */
+    public void applyOnline() {
+        if (!Bukkit.isPrimaryThread()) {
+            Bukkit.getScheduler().runTask(plugin, this::applyOnline);
+            return;
+        }
+        for (Player player : Bukkit.getOnlinePlayers()) applyTo(player);
     }
 
     private void refreshMembers(String groupName) {
@@ -309,15 +503,59 @@ public class GroupManager {
         }
     }
 
+    /** 组权限变化会影响直接成员以及所有继承该组的子组成员。 */
+    private void refreshAffected(String groupName) {
+        Set<String> affected = new LinkedHashSet<>();
+        Deque<String> queue = new ArrayDeque<>();
+        queue.add(groupName);
+        while (!queue.isEmpty()) {
+            String cur = queue.poll();
+            if (!affected.add(cur)) continue;
+            for (Group g : groups.values()) {
+                if (cur.equals(g.parent)) queue.add(g.name);
+            }
+        }
+        for (String name : affected) refreshMembers(name);
+    }
+
+    // ---------------- 成员查询 ----------------
+
+    /** 显式属于该分组的玩家 UUID 列表（按名称排序）。 */
+    public List<UUID> getMembers(String groupName) {
+        String key = normalizeGroupName(groupName);
+        List<UUID> out = new ArrayList<>();
+        if (key == null) return out;
+        for (Map.Entry<UUID, Set<String>> e : playerGroups.entrySet()) {
+            if (e.getValue().contains(key)) out.add(e.getKey());
+        }
+        out.sort(Comparator.comparing(this::displayName, String.CASE_INSENSITIVE_ORDER));
+        return out;
+    }
+
+    /** 玩家显示名：在线玩家 > 已知真实名 > Bukkit 离线缓存 > UUID 前 8 位。 */
+    public String displayName(UUID uuid) {
+        if (uuid == null) return "";
+        Player online = Bukkit.getPlayer(uuid);
+        if (online != null) return online.getName();
+        String known = plugin.getNicknameManager() == null ? null : plugin.getNicknameManager().knownName(uuid);
+        if (known != null && !known.isEmpty()) return known;
+        try {
+            String cached = Bukkit.getOfflinePlayer(uuid).getName();
+            if (cached != null && !cached.isEmpty()) return cached;
+        } catch (Exception ignored) {}
+        return uuid.toString().substring(0, 8);
+    }
+
     // ---------------- 持久化 ----------------
 
     private void persistGroup(Group g) {
         if (db.isEnabled()) {
             try {
                 db.update("INSERT INTO " + db.getPrefix()
-                                + "groups (name,prefix,weight,permissions) VALUES (?,?,?,?) "
-                                + "ON DUPLICATE KEY UPDATE prefix=VALUES(prefix),weight=VALUES(weight),permissions=VALUES(permissions)",
-                        g.name, g.prefix, g.weight, String.join(",", g.permissions));
+                                + "groups (name,prefix,weight,permissions,parent) VALUES (?,?,?,?,?) "
+                                + "ON DUPLICATE KEY UPDATE prefix=VALUES(prefix),weight=VALUES(weight),"
+                                + "permissions=VALUES(permissions),parent=VALUES(parent)",
+                        g.name, g.prefix, g.weight, String.join(",", g.permissions), g.parent);
             } catch (Exception e) {
                 plugin.getLogger().warning("Failed to save group: " + e.getMessage());
             }
@@ -354,12 +592,17 @@ public class GroupManager {
             String base = "groups." + g.name + ".";
             data.set(base + "prefix", g.prefix);
             data.set(base + "weight", g.weight);
+            data.set(base + "parent", g.parent);
             data.set(base + "permissions", new ArrayList<>(g.permissions));
         }
         for (Map.Entry<UUID, Set<String>> e : playerGroups.entrySet()) {
             data.set("players." + e.getKey(), new ArrayList<>(e.getValue()));
         }
-        try { data.save(file); } catch (IOException e) { e.printStackTrace(); }
+        try {
+            data.save(file);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
     }
 
     private List<String> splitPermissions(String csv) {
@@ -372,18 +615,30 @@ public class GroupManager {
         return out;
     }
 
+    private Set<String> memberSet(UUID uuid) {
+        return playerGroups.computeIfAbsent(uuid, k -> ConcurrentHashMap.newKeySet());
+    }
+
+    /** 规范化分组名（允许传入 "none"/"-"/空 表示无父组）。 */
+    private static String normalizeGroupName(Object raw) {
+        if (raw == null) return null;
+        String name = String.valueOf(raw).trim().toLowerCase(Locale.ROOT);
+        if (name.isEmpty() || name.equals("none") || name.equals("-")) return null;
+        return name;
+    }
+
     public int groupCount() {
         return groups.size();
     }
 
-    /** 某分组的成员数量（用于后台展示）。 */
+    /** 某分组的成员数量（用于后台展示，只统计显式成员）。 */
     public int memberCount(String groupName) {
-        String key = groupName == null ? "" : groupName.toLowerCase(Locale.ROOT);
+        String key = normalizeGroupName(groupName);
+        if (key == null) return 0;
         int count = 0;
         for (Set<String> set : playerGroups.values()) {
             if (set.contains(key)) count++;
         }
-        // default 组包含所有未显式分组的玩家，这里只统计显式成员
         return count;
     }
 }

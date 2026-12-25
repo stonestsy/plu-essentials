@@ -152,15 +152,15 @@ public class ApiRouter {
         int colon = body.indexOf(':', i + key.length());
         if (colon < 0) return null;
         int start = colon + 1;
-        while (start < body.length() && (body.charAt(start) == ' ' || body.charAt(start) == '"')) start++;
-        int end = start;
-        if (start < body.length() && body.charAt(start - 1) == '"') {
-            end = body.indexOf('"', start);
-        } else {
-            end = body.indexOf(',', start);
-            if (end < 0) end = body.indexOf('}', start);
+        while (start < body.length() && Character.isWhitespace(body.charAt(start))) start++;
+        if (start >= body.length()) return "";
+        if (body.charAt(start) == '"') {
+            // 字符串值：返回引号之间的内容（空字符串返回 ""）
+            int end = body.indexOf('"', start + 1);
+            return end < 0 ? body.substring(start + 1) : body.substring(start + 1, end);
         }
-        if (end < 0) end = body.length();
+        int end = start;
+        while (end < body.length() && body.charAt(end) != ',' && body.charAt(end) != '}') end++;
         return body.substring(start, end).trim();
     }
 
@@ -544,13 +544,15 @@ public class ApiRouter {
     private void handleGroups(HttpExchange exchange, String[] parts, String method) throws IOException {
         var gm = plugin.getGroupManager();
 
-        if (method.equals("GET")) {
+        if (method.equals("GET") && parts.length == 3) {
             List<Map<String, Object>> list = new ArrayList<>();
             for (var g : gm.getAll()) {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("name", g.name);
                 m.put("prefix", g.prefix == null ? "" : g.prefix);
                 m.put("weight", g.weight);
+                m.put("parent", g.parent == null ? "" : g.parent);
+                m.put("children", gm.getChildren(g.name));
                 m.put("permissions", new ArrayList<>(g.permissions));
                 m.put("memberCount", gm.memberCount(g.name));
                 list.add(m);
@@ -575,9 +577,11 @@ public class ApiRouter {
             if (weightStr != null) {
                 try { weight = Integer.parseInt(weightStr); } catch (Exception ignored) {}
             }
-            var g = gm.create(name, prefix == null ? "" : prefix, weight);
+            String parent = extractJsonField(body, "parent");
+            if (parent != null && parent.isBlank()) parent = null;
+            var g = gm.create(name, prefix == null ? "" : prefix, weight, parent);
             if (g == null) {
-                WebServer.sendJson(exchange, 400, "{\"error\":\"invalid or duplicate name\"}");
+                WebServer.sendJson(exchange, 400, "{\"error\":\"invalid or duplicate name, or unknown parent\"}");
                 return;
             }
             WebServer.sendJson(exchange, 200, Json.stringify(Map.of("success", true, "name", g.name)));
@@ -589,6 +593,27 @@ public class ApiRouter {
             return;
         }
         String group = parts[3];
+
+        if (method.equals("GET") && parts.length == 5 && parts[4].equals("players")) {
+            if (gm.get(group) == null) {
+                WebServer.sendJson(exchange, 404, "{\"error\":\"group not found\"}");
+                return;
+            }
+            List<Map<String, Object>> members = new ArrayList<>();
+            for (UUID uuid : gm.getMembers(group)) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("uuid", uuid.toString());
+                m.put("name", gm.displayName(uuid));
+                m.put("online", Bukkit.getPlayer(uuid) != null);
+                members.add(m);
+            }
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("group", group);
+            data.put("members", members);
+            data.put("count", members.size());
+            WebServer.sendJson(exchange, 200, Json.stringify(data));
+            return;
+        }
 
         if (method.equals("DELETE") && parts.length == 4) {
             boolean ok = gm.delete(group);
@@ -611,10 +636,15 @@ public class ApiRouter {
             return;
         }
 
-        // POST|DELETE /api/groups/{name}/players/{player}
+        // POST|DELETE /api/groups/{name}/players/{player}  —— player 支持玩家名或 UUID
         if (parts.length >= 6 && parts[4].equals("players")) {
-            String playerName = parts[5];
-            OfflinePlayer op = PlayerResolver.byName(playerName);
+            String playerRef = parts[5];
+            OfflinePlayer op;
+            try {
+                op = Bukkit.getOfflinePlayer(UUID.fromString(playerRef));
+            } catch (IllegalArgumentException notUuid) {
+                op = PlayerResolver.byName(playerRef);
+            }
             if (op == null) {
                 WebServer.sendJson(exchange, 404, "{\"error\":\"unknown player\"}");
                 return;
@@ -627,7 +657,7 @@ public class ApiRouter {
             return;
         }
 
-        // PUT /api/groups/{name} — 更新前缀/权重
+        // PUT /api/groups/{name} — 更新前缀/权重/父组
         if (method.equals("PUT") && parts.length == 4) {
             if (gm.get(group) == null) {
                 WebServer.sendJson(exchange, 404, "{\"error\":\"group not found\"}");
@@ -636,9 +666,17 @@ public class ApiRouter {
             String body = WebServer.readBody(exchange);
             String prefix = extractJsonField(body, "prefix");
             String weightStr = extractJsonField(body, "weight");
+            String parent = extractJsonField(body, "parent");
             if (prefix != null) gm.setPrefix(group, prefix);
             if (weightStr != null) {
                 try { gm.setWeight(group, Integer.parseInt(weightStr)); } catch (Exception ignored) {}
+            }
+            if (parent != null) {
+                boolean okParent = gm.setParent(group, parent);
+                if (!okParent) {
+                    WebServer.sendJson(exchange, 400, "{\"error\":\"invalid parent (unknown or cyclic)\"}");
+                    return;
+                }
             }
             WebServer.sendJson(exchange, 200, "{\"success\":true}");
             return;
