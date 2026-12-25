@@ -7,7 +7,7 @@
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-26.1%20%7C%201.21.3%2B-62B47A?style=flat-square)
 ![Java](https://img.shields.io/badge/Java-21-orange?style=flat-square)
-![Version](https://img.shields.io/badge/version-3.3.0-blue?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.3.1-blue?style=flat-square)
 ![API](https://img.shields.io/badge/api--version-1.21-lightgrey?style=flat-square)
 ![Economy](https://img.shields.io/badge/economy-built--in-2ea44f?style=flat-square)
 ![Groups](https://img.shields.io/badge/groups-built--in-2ea44f?style=flat-square)
@@ -31,6 +31,8 @@
 
 PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令、管理员工具、安全管控、经济与交易、领地保护、登录系统、公告规则，以及一个**内嵌的 Web 管理后台**（JDK 自带 HttpServer，不需要额外部署 Nginx/Spring）。
 
+3.3.1 扩展数据存储后端：支持 **YAML / MySQL / PostgreSQL / SQLite / MongoDB / Redis**，新增插件加载完成时的彩色启动横幅，修复 `/plureload` 数据库重载与 SQLite 类型转换等问题。
+
 3.3.0 新增**中文 / English 双语支持**：在 `config.yml` 设置 `language: en` 后，游戏内消息、命令帮助、菜单、快捷指令、GUI、告示牌、踢出 / 封禁提示、Web 管理后台（含 Element Plus 组件）与 `/pay` 充值页都会切换为英文；执行 `/plureload` 即可实时切换，无需重启。
 
 3.2.0 完善自定义菜单：菜单项支持写入 / 发放带 **NBT 标签** 的物品，菜单可绑定**短命令**（如 `/shop`）或**带特定 NBT 标签的物品**（右键打开）；新增**全局自定义快捷指令**（`shortcuts.yml`，如 `/m`、`/s` 映射多条玩家 / 控制台命令，支持别名、权限、冷却）；统一扩展[占位符变量](#占位符变量)（位置、生命、余额、权限组、时间等，菜单 / 快捷指令 / NPC / 告示牌 / TAB 共用）；Web 后台同步支持编辑。
@@ -45,10 +47,10 @@ PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令�
 
 | 项目 | 说明 |
 |------|------|
-| 版本 | 3.3.0 |
+| 版本 | 3.3.1 |
 | 服务端 | Bukkit / Spigot / Paper **26.1.x**，兼容 **1.21.3+** |
 | Java | 21+（MC 26.1 服务端需要 Java 25） |
-| 产物 | `PluEssentials-3.3.0.jar`（约 22 MB，内含 MySQL / PostgreSQL / SQLite / MongoDB 驱动与前端资源） |
+| 产物 | `PluEssentials-3.3.1.jar`（约 23 MB，内含 MySQL / PostgreSQL / SQLite / MongoDB 驱动与前端资源） |
 | 外部依赖 | **无**（经济、权限组、Web 后台、充值、NPC 全部内置；Citizens 可选） |
 
 ---
@@ -124,7 +126,7 @@ PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令�
 ### 2. 安装
 
 ```text
-1. 下载 PluEssentials-3.3.0.jar
+1. 下载 PluEssentials-3.3.1.jar
 2. 放入服务端 plugins/ 目录
 3. 启动服务端，自动生成 plugins/PluEssentials/ 配置与数据文件
 4. 完成 —— 经济、权限组、Web 后台开箱即用，无需安装任何前置插件
@@ -1614,7 +1616,7 @@ cd ..
 mvn clean package
 ```
 
-产物：`target/PluEssentials-3.3.0.jar`
+产物：`target/PluEssentials-3.3.1.jar`
 
 > 后端编译启用了 `-Xlint:all,-classfile`，构建输出 0 警告。
 > MySQL 驱动与 Vue 资源由 `maven-shade-plugin` 打入 jar，最终约 5.3 MB。
@@ -1796,7 +1798,8 @@ Minecraft 26.1 服务端要求 **Java 25**（`class file version 69`）。用 Ja
 
 | 版本 | 主要变化 |
 |------|----------|
-| **3.3.0** | 新增中英双语支持：`config.yml` 新增 `language: zh\|en`（默认 `zh`），`/plureload` 实时切换；新增内置英文词典（915 条，保留 & / § 颜色代码）与 `Lang` 翻译器；游戏内命令反馈、帮助、报错、踢出 / 封禁 / 白名单提示、默认菜单、菜单与玩家市场 GUI、命令告示牌、公告 / 规则书本、TAB、充值到账消息全部英文；Web 管理后台按语言翻译内嵌 JS / HTML 并通过 `window.__PLU_LANG__` 切换 Element Plus 语言包；`/pay` 玩家充值页提供整页英文版，公开充值 API 的报错与礼包名称 / 货币同步翻译；`/api/*` 错误 JSON 英文；README 补充语言配置说明 |
+| **3.3.1** | 扩展存储后端：`database.type` 支持 `mysql` / `postgresql` / `sqlite` / `mongodb` / `redis`（YAML 保持默认），内置 PostgreSQL / SQLite / MongoDB 驱动与轻量 Redis RESP 客户端；SQL 后端自动建表并适配 UPSERT / `INSERT OR IGNORE` / `ON CONFLICT` / 自增 ID；MongoDB 集合行存储与 Redis Hash 行存储；连接失败自动回退 YAML；新增加载完成启动横幅（控制台彩色输出 + `latest.log`，随语言切换）；修复 SQLite BIGINT 读取强转异常、`/plureload` 不重载数据库连接、禁用/非法后端状态残留等问题；同步更新中英文 README 与 `config.yml` |
+| 3.3.0 | 新增中英双语支持：`config.yml` 新增 `language: zh\|en`（默认 `zh`），`/plureload` 实时切换；新增内置英文词典（915 条，保留 & / § 颜色代码）与 `Lang` 翻译器；游戏内命令反馈、帮助、报错、踢出 / 封禁 / 白名单提示、默认菜单、菜单与玩家市场 GUI、命令告示牌、公告 / 规则书本、TAB、充值到账消息全部英文；Web 管理后台按语言翻译内嵌 JS / HTML 并通过 `window.__PLU_LANG__` 切换 Element Plus 语言包；`/pay` 玩家充值页提供整页英文版，公开充值 API 的报错与礼包名称 / 货币同步翻译；`/api/*` 错误 JSON 英文；README 补充语言配置说明 |
 | 3.2.0 | 完善自定义菜单：菜单项支持 `nbt` 标签与 `give` 点击发放；菜单可绑定短命令（`bind.command` / `bind.aliases`，动态注册 `/shop` 等）或绑定带 NBT 标签的物品（`bind.item`，右键打开）；新增 `/menu item <id> [player]` 发放绑定物品；新增全局自定义快捷指令（`shortcuts.yml`、`/shortcut`、`/shortcut reload`，支持别名、权限、冷却、占位符与循环保护）；Web 后台新增「快捷指令」页；统一扩展占位符变量（`{world}`、`{x}`/`{y}`/`{z}`、`{health}`、`{level}`、`{gamemode}`、`{ping}`、`{balance_raw}`、`{group}`、`{prefix}`、`{date}`、`{datetime}` 等，菜单 / 快捷指令 / NPC / 告示牌 / TAB 共用）；菜单完善：菜单权限、打开 / 点击音效、左键 / 右键独立命令、附魔光效、CustomModelData、玩家头颅皮肤、仅响应左右键、`/menu help` 与 `/menu open` |
 | 3.1.1 | Bug 修复：充值模拟支付不再因凭据缺失自动降级（仅由 `wechatpay.mock` 控制）、私钥缓存重载刷新；NPC `console` 动作生效、右键取消原版交互；Web API 主线程化与并发安全（玩家操作/经济/封禁/Warp/数据库/管理器）；修复 `/plureload` 不刷新昵称、昵称 TAB 截断、登录命令前缀匹配、cron 校验与 `*/n` 计算、Web 外部目录路径穿越等；新增菜单 ID 与任务 cron、经济金额校验 |
 | 3.1.0 | 支持 Minecraft **26.1**：编译依赖升级为 `spigot-api 26.1.2`，适配 `Attribute.MAX_HEALTH`，在 Paper 26.1.2 与 Paper 1.21.3 实测通过 |
