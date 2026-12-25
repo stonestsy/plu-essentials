@@ -23,15 +23,31 @@ web:
   # Leave empty to use the embedded panel.
   external-web-dir: ""
 
-# Database storage (MySQL). If disabled, YAML files are used.
+# Database storage. If disabled, YAML files are used.
+# Supported types: mysql | postgresql | sqlite | mongodb | redis
 database:
   enabled: false
+  type: "mysql"
+  # MySQL / PostgreSQL / MongoDB / Redis connection settings
   host: "localhost"
-  port: 3306
+  # 0 = default port for the selected type (mysql 3306, postgresql 5432, mongodb 27017, redis 6379)
+  port: 0
+  # Database name for MySQL / PostgreSQL / MongoDB
   database: "pluessentials"
   username: "root"
   password: ""
-  # Tables are created automatically on first run
+  # SQLite database file (relative to plugins/PluEssentials/, or an absolute path)
+  sqlite-file: "pluessentials.db"
+  # Redis database index
+  redis-database: 0
+  # Optional full connection URI/URL; overrides host/port/database/username/password above
+  # MySQL/PostgreSQL: jdbc:mysql://user:pass@host:3306/db  |  jdbc:postgresql://user:pass@host:5432/db
+  # SQLite:          jdbc:sqlite:/path/to/pluessentials.db
+  # MongoDB:         mongodb://user:pass@host:27017/pluessentials
+  # Redis:           redis://[:password@]host:6379/0  or  rediss://... for TLS
+  uri: ""
+  # Tables are created automatically on first run (SQL backends)
+  # Table / collection / Redis key prefix
   table-prefix: "plu_"
 
 # Spawn configuration

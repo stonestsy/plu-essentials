@@ -143,7 +143,40 @@ public final class Main extends JavaPlugin {
         this.webServer = new WebServer(this);
         webServer.start();
 
-        getLogger().info("PluEssentials v" + getDescription().getVersion() + " enabled.");
+        printStartupBanner();
+    }
+
+    /** 插件加载完成时在控制台与日志输出醒目的启动提示。 */
+    private void printStartupBanner() {
+        boolean en = Lang.isEnglish();
+        String version = getDescription().getVersion();
+        String divider = "&8&m============================================================";
+        String title = "&b&l  PluEssentials &f&l" + version + (en ? " &a&lloaded successfully" : " &a&l加载完成");
+        String language = en ? "English (en)" : "中文 (zh)";
+        String web;
+        if (getConfig().getBoolean("web.enabled", true)) {
+            String host = getConfig().getString("web.host", "0.0.0.0");
+            int port = getConfig().getInt("web.port", 8080);
+            web = "&ahttp://" + host + ":" + port + "/";
+        } else {
+            web = en ? "&cDisabled" : "&c已关闭";
+        }
+        boolean economy = economyManager != null && economyManager.isEnabled();
+        String economyText = economy ? (en ? "&aEnabled" : "&a已启用") : (en ? "&cDisabled" : "&c已关闭");
+        String storage = databaseManager != null && databaseManager.isEnabled()
+                ? databaseManager.getDisplayName() : "YAML";
+        String line1 = en
+                ? "  &7Language: &f" + language + "  &8|  &7Web panel: " + web
+                : "  &7语言: &f" + language + "  &8|  &7Web 后台: " + web;
+        String line2 = en
+                ? "  &7Built-in economy: " + economyText + "  &8|  &7Groups: &aBuilt-in  &8|  &7Storage: &f" + storage
+                : "  &7内置经济: " + economyText + "  &8|  &7权限组: &a内置  &8|  &7数据存储: &f" + storage;
+        var console = Bukkit.getConsoleSender();
+        console.sendMessage(Msg.color(divider));
+        console.sendMessage(Msg.color(title));
+        console.sendMessage(Msg.color(line1));
+        console.sendMessage(Msg.color(line2));
+        console.sendMessage(Msg.color(divider));
     }
 
     @Override
@@ -232,6 +265,7 @@ public final class Main extends JavaPlugin {
     public void reload() {
         reloadConfig();
         Lang.load(this);
+        if (databaseManager != null) databaseManager.connect(false);
         homeManager.load();
         kitManager.load();
         spawnManager.load();

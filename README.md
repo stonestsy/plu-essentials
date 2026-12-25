@@ -39,7 +39,7 @@ PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令�
 
 3.0.0 新增：**微信支付 JSAPI 充值**（测试期可用 `wechatpay.mock: true` 模拟支付，正式使用需配置商户凭据）、**中文昵称与中文 ID 兼容**、**自定义菜单**、**NPC（内置 + Citizens）**、**命令告示牌**，并把所有命令的用法与权限节点补全到本文档。
 
-不引入重量级框架，Web 前端为 Vue 3 构建产物，直接打进 jar；数据层支持 **MySQL** 与 **YAML** 两种后端，按需切换。
+不引入重量级框架，Web 前端为 Vue 3 构建产物，直接打进 jar；数据层支持 **YAML** 与 **MySQL / PostgreSQL / SQLite / MongoDB / Redis** 多种后端，按需切换。
 
 **经济与权限组均为内置实现**：余额、转账、财富排行、玩家市场（GUI 交易）、兑换码发币、后台余额调整形成闭环；权限组支持分组、前缀、权重、权限节点，并在登录时自动注入 Bukkit 权限体系。**无需安装 Vault、经济插件或 LuckPerms**，详见 [经济系统](#经济系统) 与 [权限组](#权限组)。
 
@@ -48,7 +48,7 @@ PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令�
 | 版本 | 3.3.0 |
 | 服务端 | Bukkit / Spigot / Paper **26.1.x**，兼容 **1.21.3+** |
 | Java | 21+（MC 26.1 服务端需要 Java 25） |
-| 产物 | `PluEssentials-3.3.0.jar`（约 5.3 MB，内含 MySQL 驱动与前端资源） |
+| 产物 | `PluEssentials-3.3.0.jar`（约 22 MB，内含 MySQL / PostgreSQL / SQLite / MongoDB 驱动与前端资源） |
 | 外部依赖 | **无**（经济、权限组、Web 后台、充值、NPC 全部内置；Citizens 可选） |
 
 ---
@@ -168,13 +168,17 @@ web:
 
 # ---------- 数据存储 ----------
 database:
-  enabled: false           # true 使用 MySQL，false 使用 YAML 文件
-  host: "localhost"
-  port: 3306
-  database: "pluessentials"
+  enabled: false           # false = YAML 文件；true = 使用所选数据库
+  type: "mysql"            # mysql | postgresql | sqlite | mongodb | redis
+  host: "localhost"        # MySQL / PostgreSQL / MongoDB / Redis 主机
+  port: 0                  # 0 = 按类型使用默认端口（mysql 3306 / postgresql 5432 / mongodb 27017 / redis 6379）
+  database: "pluessentials" # MySQL / PostgreSQL 数据库名；MongoDB 数据库名
   username: "root"
   password: ""
-  table-prefix: "plu_"     # 启动时自动建表
+  sqlite-file: "pluessentials.db"   # SQLite 文件（相对插件数据目录，或绝对路径）
+  redis-database: 0        # Redis DB 索引
+  uri: ""                  # 可选完整连接串；非空时覆盖上面的 host/port/账号密码/库名
+  table-prefix: "plu_"     # 表 / 集合 / Redis key 前缀；SQL 后端启动时自动建表
 
 # ---------- 出生点 ----------
 spawn:
@@ -1522,12 +1526,38 @@ Authorization: Bearer <token>
 
 ## 数据存储
 
-由 `database.enabled` 切换，代码层对两种后端透明：
+由 `database.enabled` 与 `database.type` 切换，代码层对以下后端透明：
 
-| 后端 | 位置 |
-|------|------|
-| YAML | `plugins/PluEssentials/*.yml`（按模块拆分） |
-| MySQL | `plu_*` 表，启动时自动建表，前缀可配 |
+| 后端 | `type` | 位置 / 说明 |
+|------|--------|-------------|
+| YAML | —（`enabled: false`） | `plugins/PluEssentials/*.yml`（按模块拆分，默认） |
+| MySQL | `mysql` | `plu_*` 表，启动时自动建表，前缀可配，使用内置 MySQL 驱动 |
+| PostgreSQL | `postgresql` | `plu_*` 表，启动时自动建表；UPSERT 自动改写为 `ON CONFLICT` |
+| SQLite | `sqlite` | 本地文件 `plugins/PluEssentials/pluessentials.db`（可通过 `sqlite-file` 指定） |
+| MongoDB | `mongodb` | 每张表对应一个集合（默认集合前缀 `plu_`）；文档 `_id` 由主键确定，自增 ID 使用计数器集合 |
+| Redis | `redis` | 每张表对应一个 Hash（key 为表名，field 为主键，value 为 JSON 行）；自增 ID 使用 `INCR`；支持 `redis://` / `rediss://`（TLS）URI |
+
+**连接配置示例**
+
+```yaml
+database:
+  enabled: true
+  # PostgreSQL
+  type: "postgresql"
+  host: "localhost"
+  port: 5432            # 或 0 使用默认端口
+  database: "pluessentials"
+  username: "postgres"
+  password: "your-password"
+  # MongoDB 示例：type: "mongodb"，port: 27017，database: "pluessentials"
+  # Redis 示例：  type: "redis"，port: 6379，redis-database: 0，密码填在 password
+  # SQLite 示例： type: "sqlite"，sqlite-file: "pluessentials.db"
+  # 也可用 uri 直接填写完整连接串（如 postgresql:// / jdbc:postgresql:// / mongodb:// / redis://）
+```
+
+> 连接失败或 `type` 不支持时，插件会输出错误日志并自动退回 YAML 文件存储，不会阻止服务器启动。  
+> 各后端的 `menu` / `shortcuts` / `announcements` / `pay-packages` 配置仍使用本地 YAML；**切换存储后端不会自动迁移数据**。  
+> 插件已内置 PostgreSQL、SQLite、MongoDB 驱动（Redis 使用内置轻量 RESP 客户端），jar 体积约 22 MB。
 
 <details>
 <summary>展开数据表结构</summary>
@@ -1605,7 +1635,7 @@ plu/
 │   │   ├── listeners/          # 登录检查、聊天审计、领地保护、市场交互
 │   │   ├── managers/           # 各业务管理器（MySQL / YAML 双后端）
 │   │   ├── pay/                # 微信支付 APIv3 客户端（JSAPI / 回调验签解密）
-│   │   ├── storage/            # DatabaseManager：连接与自动建表
+│   │   ├── storage/            # 多后端存储：MySQL / PostgreSQL / SQLite / MongoDB / Redis 与自动建表
 │   │   ├── util/               # 玩家解析、数值转换工具
 │   │   └── web/                # HttpServer、路由、鉴权、公开充值页与回调
 │   └── resources/
@@ -1619,7 +1649,7 @@ plu/
 ### 架构要点
 
 - **无外部 Web 框架**：仅用 JDK 内置 HttpServer，单 jar 交付；请求线程中修改 Bukkit 状态的操作通过 `Bukkit.getScheduler().runTask` 回到主线程。
-- **双存储后端**：管理器统一构造签名 `XxxManager(Main plugin, DatabaseManager db)`，内部按 `db.isEnabled()` 分流。
+- **多存储后端**：管理器统一构造签名 `XxxManager(Main plugin, DatabaseManager db)`，内部按 `db.isEnabled()` 分流；SQL 后端（MySQL / PostgreSQL / SQLite）自动建表并做方言改写（UPSERT / INSERT IGNORE / 自增 ID），MongoDB / Redis 通过行存储层模拟插件所需的 SQL 子集，因此上层 18 个管理器无需针对后端写分支。
 - **无硬依赖**：Citizens 仅在存在时通过反射创建玩家皮肤 NPC；未安装则回退内置实体。微信支付仅使用 JDK 自带 `HttpClient` 与 JCA。
 - **前端可热更新**：`web.external-web-dir` 指向外部目录即可绕过 jar 内资源。
 - **公开支付与后台隔离**：`/pay`、`/api/pay/public/*`、`/api/pay/notify` 在鉴权路由之前处理，管理员 Token 不参与支付回调。

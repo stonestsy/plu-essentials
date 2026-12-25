@@ -47,11 +47,11 @@ public class TaskManager {
                     tasks.add(t);
                 }
             } catch (Exception e) {
-                plugin.getLogger().warning("Failed to load tasks from MySQL: " + e.getMessage());
+                plugin.getLogger().warning("Failed to load tasks from database: " + e.getMessage());
             }
         } else {
-            // YAML not used for tasks; they persist only via MySQL. Print hint.
-            plugin.getLogger().info("Scheduled tasks require MySQL to be enabled.");
+            // YAML not used for tasks; they persist only when a database backend is enabled.
+            plugin.getLogger().info("Scheduled tasks require a database backend (database.enabled: true) to persist.");
         }
     }
 
@@ -197,7 +197,7 @@ public class TaskManager {
                 List<Object[]> rows = db.query("SELECT LAST_INSERT_ID()");
                 t.id = Values.asInt(rows.get(0)[0], 0);
             } catch (Exception e) {
-                plugin.getLogger().warning("Failed to create task in MySQL: " + e.getMessage());
+                plugin.getLogger().warning("Failed to create task in database: " + e.getMessage());
                 t.id = nextId();
             }
         } else {

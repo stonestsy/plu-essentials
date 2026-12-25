@@ -39,7 +39,7 @@ Since 3.1.0, **Minecraft 26.1** is supported: compiled against `spigot-api 26.1.
 
 3.0.0 added: **WeChat Pay JSAPI recharge** (use `wechatpay.mock: true` for mock payments during testing; production requires merchant credentials), **Chinese nicknames & Chinese ID compatibility**, **custom menus**, **NPCs (built-in + Citizens)**, and **command signs**, with full command usage and permission nodes documented.
 
-No heavyweight frameworks are used. The Web frontend is a Vue 3 build packed into the jar; the storage layer supports both **MySQL** and **YAML**, switchable via config.
+No heavyweight frameworks are used. The Web frontend is a Vue 3 build packed into the jar; the storage layer supports **YAML** plus **MySQL / PostgreSQL / SQLite / MongoDB / Redis**, switchable via config.
 
 **Economy and permission groups are built in**: balances, transfers, balance leaderboard, player market (GUI trading), redeem codes, and admin balance adjustments form a complete loop; permission groups support groups, prefixes, weights, and permission nodes, automatically injected into Bukkit's permission system on login. **No Vault, economy plugin, or LuckPerms required** — see [Economy System](#economy-system) and [Permission Groups](#permission-groups).
 
@@ -48,7 +48,7 @@ No heavyweight frameworks are used. The Web frontend is a Vue 3 build packed int
 | Version | 3.3.0 |
 | Server | Bukkit / Spigot / Paper **26.1.x**, compatible with **1.21.3+** |
 | Java | 21+ (MC 26.1 servers require Java 25) |
-| Artifact | `PluEssentials-3.3.0.jar` (~5.3 MB, bundles MySQL driver and frontend assets) |
+| Artifact | `PluEssentials-3.3.0.jar` (~22 MB, bundles MySQL / PostgreSQL / SQLite / MongoDB drivers and frontend assets) |
 | External dependencies | **None** (economy, groups, Web panel, recharge, NPCs all built in; Citizens optional) |
 
 ---
@@ -168,13 +168,17 @@ web:
 
 # ---------- Data Storage ----------
 database:
-  enabled: false           # true = MySQL, false = YAML files
-  host: "localhost"
-  port: 3306
-  database: "pluessentials"
+  enabled: false           # false = YAML files; true = use the selected database
+  type: "mysql"            # mysql | postgresql | sqlite | mongodb | redis
+  host: "localhost"        # MySQL / PostgreSQL / MongoDB / Redis host
+  port: 0                  # 0 = default port for type (mysql 3306 / postgresql 5432 / mongodb 27017 / redis 6379)
+  database: "pluessentials" # Database name for MySQL / PostgreSQL / MongoDB
   username: "root"
   password: ""
-  table-prefix: "plu_"     # Tables are created automatically on startup
+  sqlite-file: "pluessentials.db"   # SQLite file (relative to plugin data folder, or absolute path)
+  redis-database: 0        # Redis database index
+  uri: ""                  # Optional full connection URI/URL; overrides host/port/user/password/database
+  table-prefix: "plu_"     # Table / collection / Redis key prefix; SQL tables are created automatically
 
 # ---------- Spawn ----------
 spawn:
@@ -1521,12 +1525,38 @@ Errors are always `{ "error": "description" }` with status codes `400` bad reque
 
 ## Data Storage
 
-Selected by `database.enabled`; the codebase is transparent to both backends:
+Selected by `database.enabled` and `database.type`; the codebase is transparent to all backends:
 
-| Backend | Location |
-|---------|----------|
-| YAML | `plugins/PluEssentials/*.yml` (split by module) |
-| MySQL | `plu_*` tables, created automatically on startup, configurable prefix |
+| Backend | `type` | Location / Notes |
+|---------|--------|------------------|
+| YAML | — (`enabled: false`) | `plugins/PluEssentials/*.yml` (split by module, default) |
+| MySQL | `mysql` | `plu_*` tables, created automatically on startup, configurable prefix, bundled MySQL driver |
+| PostgreSQL | `postgresql` | `plu_*` tables, created automatically on startup; UPSERTs are rewritten to `ON CONFLICT` |
+| SQLite | `sqlite` | Local file `plugins/PluEssentials/pluessentials.db` (customizable via `sqlite-file`) |
+| MongoDB | `mongodb` | One collection per table (default prefix `plu_`); document `_id` is derived from the primary key, auto-increment IDs use a counters collection |
+| Redis | `redis` | One Hash per table (key = table name, field = primary key, value = JSON row); auto-increment IDs use `INCR`; supports `redis://` / `rediss://` (TLS) URIs |
+
+**Connection examples**
+
+```yaml
+database:
+  enabled: true
+  # PostgreSQL
+  type: "postgresql"
+  host: "localhost"
+  port: 5432            # or 0 for the default port
+  database: "pluessentials"
+  username: "postgres"
+  password: "your-password"
+  # MongoDB: type: "mongodb", port: 27017, database: "pluessentials"
+  # Redis:   type: "redis", port: 6379, redis-database: 0, password in the password field
+  # SQLite:  type: "sqlite", sqlite-file: "pluessentials.db"
+  # Or use uri for a full connection URL (e.g. jdbc:postgresql://, mongodb://, redis://)
+```
+
+> If the connection fails or `type` is unsupported, the plugin logs an error and falls back to YAML file storage instead of blocking server startup.  
+> `menus.yml`, `shortcuts.yml`, `announcements.yml` and `pay-packages.yml` remain local YAML files regardless of backend; **switching backends never migrates data automatically**.  
+> The plugin bundles the PostgreSQL, SQLite and MongoDB drivers (Redis uses a built-in lightweight RESP client), bringing the jar size to ~22 MB.
 
 <details>
 <summary>Expand table schemas</summary>
@@ -1604,7 +1634,7 @@ plu/
 │   │   ├── listeners/          # Login checks, chat audit, claim protection, market interaction
 │   │   ├── managers/           # Business managers (MySQL / YAML dual backend)
 │   │   ├── pay/                # WeChat Pay APIv3 client (JSAPI / callback verify & decrypt)
-│   │   ├── storage/            # DatabaseManager: connection and auto table creation
+│   │   ├── storage/            # Multi-backend storage: MySQL / PostgreSQL / SQLite / MongoDB / Redis + auto tables
 │   │   ├── util/               # Player resolution, value conversion, i18n (Lang)
 │   │   └── web/                # HttpServer, router, auth, public recharge page and callback
 │   └── resources/
@@ -1620,7 +1650,7 @@ plu/
 ### Architecture Notes
 
 - **No external web framework**: only the JDK's built-in `HttpServer`, shipped in a single jar; operations that modify Bukkit state from request threads return to the main thread via `Bukkit.getScheduler().runTask`.
-- **Dual storage backends**: managers share the constructor signature `XxxManager(Main plugin, DatabaseManager db)` and branch on `db.isEnabled()`.
+- **Multiple storage backends**: managers share the constructor signature `XxxManager(Main plugin, DatabaseManager db)` and branch on `db.isEnabled()`. SQL backends (MySQL / PostgreSQL / SQLite) auto-create tables and rewrite dialect differences (UPSERT / INSERT IGNORE / generated IDs); MongoDB and Redis emulate the SQL subset required by the plugin through a row-store layer, so the 18 managers need no backend-specific branches.
 - **No hard dependencies**: Citizens is only used via reflection to create player-skin NPCs when present; otherwise built-in entities are used. WeChat Pay uses only the JDK's `HttpClient` and JCA.
 - **Hot-swappable frontend**: set `web.external-web-dir` to an external directory to bypass the jar's embedded assets.
 - **Public payment isolated from admin panel**: `/pay`, `/api/pay/public/*` and `/api/pay/notify` are handled before the authenticated routes; admin tokens never participate in payment callbacks.
