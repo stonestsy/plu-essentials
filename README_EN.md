@@ -7,7 +7,7 @@ Player features · Admin tools · Economy · Player market · Land claims · Rec
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-26.1%20%7C%201.21.3%2B-62B47A?style=flat-square)
 ![Java](https://img.shields.io/badge/Java-21-orange?style=flat-square)
-![Version](https://img.shields.io/badge/version-3.3.1-blue?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.3.2-blue?style=flat-square)
 ![API](https://img.shields.io/badge/api--version-1.21-lightgrey?style=flat-square)
 ![Economy](https://img.shields.io/badge/economy-built--in-2ea44f?style=flat-square)
 ![Groups](https://img.shields.io/badge/groups-built--in-2ea44f?style=flat-square)
@@ -31,6 +31,8 @@ Player features · Admin tools · Economy · Player market · Land claims · Rec
 
 PluEssentials packs the features most servers need into a **single jar**: essential player commands, admin tools, security controls, economy and trading, land claims, login system, announcements and rules, plus an **embedded Web Admin Panel** (built on the JDK's `HttpServer` — no Nginx or Spring needed).
 
+3.3.2 completes the built-in permission groups: adds **parent/child inheritance** with cycle detection and resolves permissions by "weight then inheritance depth" (higher weight overrides lower, child overrides parent, and a `-` negated node can be overridden); adds `/group members` and `/group parent` sub-commands plus full tab completion; permission / inheritance changes and `/plureload` now reapply instantly to online players; adds an optional chat group prefix (`chat.format`); the Web panel gains parent editing, member view / removal and permission search; older databases automatically get the `parent` column added to `plu_groups` on startup.
+
 3.3.1 expands storage backends: supports **YAML / MySQL / PostgreSQL / SQLite / MongoDB / Redis**, adds a colored startup banner on plugin load, and fixes `/plureload` database reconnection and SQLite type conversion issues.
 
 3.3.0 adds **Chinese / English bilingual support**: set `language: en` in `config.yml` and in-game messages, command help, menus, shortcuts, GUIs, signs, kick / ban messages, the Web Admin Panel (including Element Plus components) and the `/pay` recharge page all switch to English. Run `/plureload` to switch instantly without restarting.
@@ -47,10 +49,10 @@ No heavyweight frameworks are used. The Web frontend is a Vue 3 build packed int
 
 | Item | Description |
 |------|-------------|
-| Version | 3.3.1 |
+| Version | 3.3.2 |
 | Server | Bukkit / Spigot / Paper **26.1.x**, compatible with **1.21.3+** |
 | Java | 21+ (MC 26.1 servers require Java 25) |
-| Artifact | `PluEssentials-3.3.1.jar` (~23 MB, bundles MySQL / PostgreSQL / SQLite / MongoDB drivers and frontend assets) |
+| Artifact | `PluEssentials-3.3.2.jar` (~23 MB, bundles MySQL / PostgreSQL / SQLite / MongoDB drivers and frontend assets) |
 | External dependencies | **None** (economy, groups, Web panel, recharge, NPCs all built in; Citizens optional) |
 
 ---
@@ -126,7 +128,7 @@ Open `http://<server-ip>:8080/` in a browser:
 ### 2. Installation
 
 ```text
-1. Download PluEssentials-3.3.1.jar
+1. Download PluEssentials-3.3.2.jar
 2. Put it into the server's plugins/ directory
 3. Start the server; config and data files are generated under plugins/PluEssentials/
 4. Done — economy, permission groups and the Web panel work out of the box, no dependencies needed
@@ -1639,7 +1641,7 @@ cd ..
 mvn clean package
 ```
 
-Artifact: `target/PluEssentials-3.3.1.jar`
+Artifact: `target/PluEssentials-3.3.2.jar`
 
 > Backend compilation uses `-Xlint:all,-classfile` and builds with zero warnings.
 > The MySQL driver and Vue assets are shaded into the jar by `maven-shade-plugin`, resulting in ~5.3 MB.
@@ -1823,7 +1825,8 @@ Minecraft 26.1 servers require **Java 25** (`class file version 69`). Starting w
 
 | Version | Highlights |
 |---------|------------|
-| **3.3.1** | Expanded storage backends: `database.type` supports `mysql` / `postgresql` / `sqlite` / `mongodb` / `redis` (YAML remains default), bundling PostgreSQL / SQLite / MongoDB drivers and a lightweight Redis RESP client; SQL backends auto-create tables and adapt UPSERT / `INSERT OR IGNORE` / `ON CONFLICT` / generated IDs; MongoDB collection row store and Redis Hash row store; automatic fallback to YAML on connection failure; added a startup banner on load (colored console output + `latest.log`, localized); fixed SQLite BIGINT cast errors, `/plureload` not reloading the database connection, and stale backend state when disabled or misconfigured; updated Chinese / English README and `config.yml` |
+| **3.3.2** | Completed built-in permission groups: added a `parent` column to `plu_groups` with multi-level inheritance and cycle detection (older databases get an automatic `ALTER TABLE` on startup); permission resolution now goes by descending weight with the child overriding its parent inside a group, so higher-weight groups and children override lower-weight / parent nodes; `/group` gains `members` and `parent` sub-commands, `create` accepts a fourth parent argument, and sub-commands / group names / players / permission nodes all support tab completion; an empty group prefix falls back to the parent prefix; permission and inheritance changes as well as `/plureload` immediately reapply attachments to online players, fixing off-main-thread attachment writes from the web panel; added `chat.enabled` / `chat.format` (disabled by default, supports `{prefix}`, `{group}`, `{name}`, `{nick}`, `{display_name}`, `{message}`); Web API returns parents / children and adds `GET /api/groups/{name}/players`, with parent editing, member view / removal and permission search in the panel; fixed `extractJsonField` parsing of empty strings |
+| 3.3.1 | Expanded storage backends: `database.type` supports `mysql` / `postgresql` / `sqlite` / `mongodb` / `redis` (YAML remains default), bundling PostgreSQL / SQLite / MongoDB drivers and a lightweight Redis RESP client; SQL backends auto-create tables and adapt UPSERT / `INSERT OR IGNORE` / `ON CONFLICT` / generated IDs; MongoDB collection row store and Redis Hash row store; automatic fallback to YAML on connection failure; added a startup banner on load (colored console output + `latest.log`, localized); fixed SQLite BIGINT cast errors, `/plureload` not reloading the database connection, and stale backend state when disabled or misconfigured; updated Chinese / English README and `config.yml` |
 | 3.3.0 | Added Chinese / English bilingual support: new `language: zh\|en` in `config.yml` (default `zh`), live switching via `/plureload`; built-in English dictionary (915 entries, preserving `&` / `§` color codes) and `Lang` translator; all in-game command feedback, help, errors, kick / ban / whitelist messages, default menus, menu and player market GUIs, command signs, announcement / rule books, TAB, and recharge credit messages in English; Web Admin Panel translates embedded JS / HTML per language and switches the Element Plus locale via `window.__PLU_LANG__`; `/pay` player recharge page provides a full English version, public recharge API errors, package names and currency are translated; `/api/*` error JSON translated; README language configuration docs added |
 | 3.2.0 | Custom menu improvements: menu items support `nbt` tags and `give` on click; menus can bind short commands (`bind.command` / `bind.aliases`, dynamically registering `/shop` etc.) or items with NBT tags (`bind.item`, right-click to open); added `/menu item <id> [player]`; added global custom shortcuts (`shortcuts.yml`, `/shortcut`, `/shortcut reload`, with aliases, permissions, cooldowns, placeholders and loop protection); Web panel "Shortcuts" page; expanded placeholder variables (`{world}`, `{x}`/`{y}`/`{z}`, `{health}`, `{level}`, `{gamemode}`, `{ping}`, `{balance_raw}`, `{group}`, `{prefix}`, `{date}`, `{datetime}` etc. shared by menus / shortcuts / NPC / signs / TAB); menu permission, open / click sounds, separate left / right-click commands, enchantment glint, CustomModelData, player skull skin, left/right-click-only handling, `/menu help` and `/menu open` |
 | 3.1.1 | Bug fixes: mock recharge no longer downgrades automatically when credentials are missing (controlled only by `wechatpay.mock`), private key cache refreshed on reload; NPC `console` action works, right-click cancels vanilla interaction; Web API main-thread dispatch and concurrency safety (player actions / economy / bans / warps / database / managers); fixed `/plureload` not refreshing nicknames, nickname TAB truncation, login command prefix matching, cron validation and `*/n` calculation, Web external directory path traversal, etc.; added menu ID and task cron validation, economy amount validation |
