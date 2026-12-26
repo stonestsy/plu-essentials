@@ -7,7 +7,7 @@ Player features · Admin tools · Economy · Player market · Land claims · Rec
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-26.1%20%7C%201.21.3%2B-62B47A?style=flat-square)
 ![Java](https://img.shields.io/badge/Java-21-orange?style=flat-square)
-![Version](https://img.shields.io/badge/version-3.3.5-blue?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.3.6-blue?style=flat-square)
 ![API](https://img.shields.io/badge/api--version-1.21-lightgrey?style=flat-square)
 ![Economy](https://img.shields.io/badge/economy-built--in-2ea44f?style=flat-square)
 ![Groups](https://img.shields.io/badge/groups-built--in-2ea44f?style=flat-square)
@@ -51,10 +51,10 @@ No heavyweight frameworks are used. The Web frontend is a Vue 3 build packed int
 
 | Item | Description |
 |------|-------------|
-| Version | 3.3.5 |
+| Version | 3.3.6 |
 | Server | Bukkit / Spigot / Paper **26.1.x**, compatible with **1.21.3+** |
 | Java | 21+ (MC 26.1 servers require Java 25) |
-| Artifact | `PluEssentials-3.3.5.jar` (~23 MB, bundles MySQL / PostgreSQL / SQLite / MongoDB drivers and frontend assets) |
+| Artifact | `PluEssentials-3.3.6.jar` (~23 MB, bundles MySQL / PostgreSQL / SQLite / MongoDB drivers and frontend assets) |
 | External dependencies | **None** (economy, groups, Web panel, recharge, NPCs all built in; Citizens optional) |
 
 ---
@@ -130,7 +130,7 @@ Open `http://<server-ip>:8080/` in a browser:
 ### 2. Installation
 
 ```text
-1. Download PluEssentials-3.3.5.jar
+1. Download PluEssentials-3.3.6.jar
 2. Put it into the server's plugins/ directory
 3. Start the server; config and data files are generated under plugins/PluEssentials/
 4. Done — economy, permission groups and the Web panel work out of the box, no dependencies needed
@@ -1674,7 +1674,7 @@ cd ..
 mvn clean package
 ```
 
-Artifact: `target/PluEssentials-3.3.5.jar`
+Artifact: `target/PluEssentials-3.3.6.jar`
 
 > Backend compilation uses `-Xlint:all,-classfile` and builds with zero warnings.
 > The MySQL driver and Vue assets are shaded into the jar by `maven-shade-plugin`, resulting in ~5.3 MB.
@@ -1858,6 +1858,7 @@ Minecraft 26.1 servers require **Java 25** (`class file version 69`). Starting w
 
 | Version | Highlights |
 |---------|------------|
+| **3.3.6** | Removed the VIP example concept: sample groups, permission nodes and kit names in the default `config.yml` and both READMEs are now `member` / `staff` / `premium`, so nothing implies built-in VIP privileges; no functional or data-format changes |
 | **3.3.5** | Limits and auditing: adds a `market-listings` limit enforced by `/market` and editable from the Market page; the Groups page gains a "Limits" column and one-click "Grant plu.*"; adds **per-player limit overrides** (they beat group limits, edited per player on the Players page, stored in `player-limits.<uuid>` / the new `plu_player_limits` table); adds an **audit log** (`audit.log`, the new Audit log page and `GET /api/audit`) covering group create / update / delete, permission and member changes, and group / player limit edits; also adds `/group limit` for in-game limit management, limit source labels in the player dialog, and audit filters plus one-click clear (`POST /api/audit`) |
 | **3.3.4** | Permission node improvements: `plugin.yml` now registers the `plu.*` wildcard (`children: {'*': true}`) so one node grants all PluEssentials permissions; `/group perms <group>` lists direct nodes and nodes inherited from each parent; permission nodes are validated (optional `-`, charset `a-z A-Z 0-9 _ - . *`, dot placement, max 100) and invalid ones are rejected; unregistered nodes are saved with a warning instead of being blocked, in both commands and the Web API; adds per-group numeric limits (home count, claim count, claim radius, nickname length) editable from the Players / Claims / Nicknames pages via "Group limits", resolved by weight and inheritance and taking precedence over the legacy permission nodes, and `/group check` now prints the effective limits |
 | **3.3.3** | Permission-group fixes: `extractJsonField` now restores JSON string escapes (`\uXXXX`, `\"`, `\\`, etc.) and skips field names that appear inside values, fixing colored prefixes / non-ASCII text being stored as `\u0026...` literals; YAML group saving builds a complete snapshot before writing and is synchronized, so periodic `flush` cannot read a half-rebuilt file; a failed storage read keeps previously loaded groups in memory (online permissions are no longer cleared) and a broken `groups.yml` no longer throws; `none` / `-` are reserved and cannot be used as group names, while `/group create ... none` means "no parent"; `PUT /api/groups/{name}` validates the parent before writing prefix / weight, so an invalid parent no longer partially applies; adding a member by UUID requires the player to exist, preventing phantom members |
