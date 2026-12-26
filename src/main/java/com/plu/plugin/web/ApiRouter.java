@@ -145,23 +145,78 @@ public class ApiRouter {
     }
 
     private String extractJsonField(String body, String field) {
-        // crude JSON field extractor for flat objects
+        // 扁平 JSON 字段提取：只匹配 "field": 形式，避免命中其他字段值中的同名文本
+        if (body == null) return null;
         String key = "\"" + field + "\"";
-        int i = body.indexOf(key);
-        if (i < 0) return null;
-        int colon = body.indexOf(':', i + key.length());
-        if (colon < 0) return null;
+        int colon = -1;
+        int from = 0;
+        while (true) {
+            int i = body.indexOf(key, from);
+            if (i < 0) return null;
+            int j = i + key.length();
+            while (j < body.length() && Character.isWhitespace(body.charAt(j))) j++;
+            if (j < body.length() && body.charAt(j) == ':') { colon = j; break; }
+            from = i + key.length();
+        }
         int start = colon + 1;
         while (start < body.length() && Character.isWhitespace(body.charAt(start))) start++;
         if (start >= body.length()) return "";
         if (body.charAt(start) == '"') {
-            // 字符串值：返回引号之间的内容（空字符串返回 ""）
-            int end = body.indexOf('"', start + 1);
-            return end < 0 ? body.substring(start + 1) : body.substring(start + 1, end);
+            // 字符串值：按 JSON 规则扫描到未转义的引号，并还原转义字符（含 Unicode 编码）
+            int end = start + 1;
+            boolean escaped = false;
+            while (end < body.length()) {
+                char c = body.charAt(end);
+                if (escaped) {
+                    escaped = false;
+                } else if (c == '\\') {
+                    escaped = true;
+                } else if (c == '"') {
+                    break;
+                }
+                end++;
+            }
+            return unescapeJson(body.substring(start + 1, Math.min(end, body.length())));
         }
         int end = start;
         while (end < body.length() && body.charAt(end) != ',' && body.charAt(end) != '}') end++;
         return body.substring(start, end).trim();
+    }
+
+    /** 还原 JSON 字符串转义：引号、反斜杠、斜杠、退格、换页、换行、回车、制表符与 Unicode 编码。 */
+    private static String unescapeJson(String raw) {
+        if (raw == null || raw.indexOf('\\') < 0) return raw;
+        StringBuilder sb = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c != '\\' || i + 1 >= raw.length()) {
+                sb.append(c);
+                continue;
+            }
+            char n = raw.charAt(++i);
+            switch (n) {
+                case 'n' -> sb.append('\n');
+                case 'r' -> sb.append('\r');
+                case 't' -> sb.append('\t');
+                case 'b' -> sb.append('\b');
+                case 'f' -> sb.append('\f');
+                case '"', '\\', '/' -> sb.append(n);
+                case 'u' -> {
+                    if (i + 4 < raw.length()) {
+                        try {
+                            sb.append((char) Integer.parseInt(raw.substring(i + 1, i + 5), 16));
+                            i += 4;
+                        } catch (NumberFormatException e) {
+                            sb.append(n);
+                        }
+                    } else {
+                        sb.append(n);
+                    }
+                }
+                default -> sb.append(n);
+            }
+        }
+        return sb.toString();
     }
 
     // ---------- Dashboard ----------
@@ -581,7 +636,8 @@ public class ApiRouter {
             if (parent != null && parent.isBlank()) parent = null;
             var g = gm.create(name, prefix == null ? "" : prefix, weight, parent);
             if (g == null) {
-                WebServer.sendJson(exchange, 400, "{\"error\":\"invalid or duplicate name, or unknown parent\"}");
+                WebServer.sendJson(exchange, 400,
+                        "{\"error\":\"invalid or duplicate name (none/- reserved), or unknown parent\"}");
                 return;
             }
             WebServer.sendJson(exchange, 200, Json.stringify(Map.of("success", true, "name", g.name)));
@@ -640,9 +696,15 @@ public class ApiRouter {
         if (parts.length >= 6 && parts[4].equals("players")) {
             String playerRef = parts[5];
             OfflinePlayer op;
+            UUID uuid = null;
             try {
-                op = Bukkit.getOfflinePlayer(UUID.fromString(playerRef));
-            } catch (IllegalArgumentException notUuid) {
+                uuid = UUID.fromString(playerRef);
+            } catch (IllegalArgumentException ignored) {}
+            if (uuid != null) {
+                op = Bukkit.getOfflinePlayer(uuid);
+                // 添加成员时校验 UUID 对应真实玩家，避免写入不存在的玩家
+                if (method.equals("POST") && Bukkit.getPlayer(uuid) == null && !op.hasPlayedBefore()) op = null;
+            } else {
                 op = PlayerResolver.byName(playerRef);
             }
             if (op == null) {
@@ -667,16 +729,14 @@ public class ApiRouter {
             String prefix = extractJsonField(body, "prefix");
             String weightStr = extractJsonField(body, "weight");
             String parent = extractJsonField(body, "parent");
+            // 先校验父组，避免父组非法时前缀 / 权重已被部分写入
+            if (parent != null && !gm.setParent(group, parent)) {
+                WebServer.sendJson(exchange, 400, "{\"error\":\"invalid parent (unknown or cyclic)\"}");
+                return;
+            }
             if (prefix != null) gm.setPrefix(group, prefix);
             if (weightStr != null) {
                 try { gm.setWeight(group, Integer.parseInt(weightStr)); } catch (Exception ignored) {}
-            }
-            if (parent != null) {
-                boolean okParent = gm.setParent(group, parent);
-                if (!okParent) {
-                    WebServer.sendJson(exchange, 400, "{\"error\":\"invalid parent (unknown or cyclic)\"}");
-                    return;
-                }
             }
             WebServer.sendJson(exchange, 200, "{\"success\":true}");
             return;

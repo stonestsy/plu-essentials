@@ -7,7 +7,7 @@
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-26.1%20%7C%201.21.3%2B-62B47A?style=flat-square)
 ![Java](https://img.shields.io/badge/Java-21-orange?style=flat-square)
-![Version](https://img.shields.io/badge/version-3.3.2-blue?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.3.3-blue?style=flat-square)
 ![API](https://img.shields.io/badge/api--version-1.21-lightgrey?style=flat-square)
 ![Economy](https://img.shields.io/badge/economy-built--in-2ea44f?style=flat-square)
 ![Groups](https://img.shields.io/badge/groups-built--in-2ea44f?style=flat-square)
@@ -31,6 +31,8 @@
 
 PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令、管理员工具、安全管控、经济与交易、领地保护、登录系统、公告规则，以及一个**内嵌的 Web 管理后台**（JDK 自带 HttpServer，不需要额外部署 Nginx/Spring）。
 
+3.3.3 修复权限组相关缺陷：Web API 的 JSON 字段解析会正确还原 `\uXXXX` 与转义引号（带颜色码前缀、中文不再被存成字面量）；YAML 分组保存改为完整快照写盘，避免定时 flush 读到重建中的半成品；存储读取失败时保留内存中已加载的分组，不再清空在线玩家权限；`none` / `-` 作为保留名禁止创建；Web 更新分组时先校验父组，父组非法不再部分写入；按 UUID 添加成员要求玩家真实存在。
+
 3.3.2 完善内置权限组：新增**父子组继承**与循环检测，权限按「权重 → 继承层级」解析（高权重覆盖低权重、子组覆盖父组，`-` 否定节点可被覆盖）；新增 `/group members`、`/group parent` 子命令与全量 Tab 补全；改权限 / 继承或 `/plureload` 后对在线玩家立即生效；新增可选的聊天分组前缀（`chat.format`）；Web 后台支持父组编辑、成员查看 / 移除与权限搜索；旧数据库启动时自动为 `plu_groups` 补齐 `parent` 列。
 
 3.3.1 扩展数据存储后端：支持 **YAML / MySQL / PostgreSQL / SQLite / MongoDB / Redis**，新增插件加载完成时的彩色启动横幅，修复 `/plureload` 数据库重载与 SQLite 类型转换等问题。
@@ -49,10 +51,10 @@ PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令�
 
 | 项目 | 说明 |
 |------|------|
-| 版本 | 3.3.2 |
+| 版本 | 3.3.3 |
 | 服务端 | Bukkit / Spigot / Paper **26.1.x**，兼容 **1.21.3+** |
 | Java | 21+（MC 26.1 服务端需要 Java 25） |
-| 产物 | `PluEssentials-3.3.2.jar`（约 23 MB，内含 MySQL / PostgreSQL / SQLite / MongoDB 驱动与前端资源） |
+| 产物 | `PluEssentials-3.3.3.jar`（约 23 MB，内含 MySQL / PostgreSQL / SQLite / MongoDB 驱动与前端资源） |
 | 外部依赖 | **无**（经济、权限组、Web 后台、充值、NPC 全部内置；Citizens 可选） |
 
 ---
@@ -128,7 +130,7 @@ PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令�
 ### 2. 安装
 
 ```text
-1. 下载 PluEssentials-3.3.2.jar
+1. 下载 PluEssentials-3.3.3.jar
 2. 放入服务端 plugins/ 目录
 3. 启动服务端，自动生成 plugins/PluEssentials/ 配置与数据文件
 4. 完成 —— 经济、权限组、Web 后台开箱即用，无需安装任何前置插件
@@ -1642,7 +1644,7 @@ cd ..
 mvn clean package
 ```
 
-产物：`target/PluEssentials-3.3.2.jar`
+产物：`target/PluEssentials-3.3.3.jar`
 
 > 后端编译启用了 `-Xlint:all,-classfile`，构建输出 0 警告。
 > MySQL 驱动与 Vue 资源由 `maven-shade-plugin` 打入 jar，最终约 5.3 MB。
@@ -1824,7 +1826,8 @@ Minecraft 26.1 服务端要求 **Java 25**（`class file version 69`）。用 Ja
 
 | 版本 | 主要变化 |
 |------|----------|
-| **3.3.2** | 完善内置权限组：`plu_groups` 新增 `parent` 列并支持多级父子组继承与循环检测（旧库启动时自动 `ALTER TABLE` 补列）；权限解析改为按权重降序、同组内子组优先于父组，高权重与子组可覆盖低权重 / 父组节点；`/group` 新增 `members`、`parent` 子命令，`create` 支持第 4 个参数指定父组，子命令 / 组名 / 玩家 / 权限节点全量 Tab 补全；分组前缀为空时回退父组前缀；改权限、改继承、`/plureload` 后对在线玩家立即重新注入权限并修复 Web 线程跨线程加权限问题；新增 `chat.enabled` / `chat.format` 聊天格式（默认关闭，支持 `{prefix}`、`{group}`、`{name}`、`{nick}`、`{display_name}`、`{message}`）；Web API 返回父组 / 子组并新增 `GET /api/groups/{name}/players`，后台支持父组编辑、成员查看 / 移除、权限搜索；修复 `extractJsonField` 空字符串解析错误 |
+| **3.3.3** | 权限组缺陷修复：Web API 的 `extractJsonField` 会还原 JSON 字符串转义（`\uXXXX`、`\"`、`\\` 等）并跳过值中出现的同名字段，修复带颜色码前缀 / 中文被写成 `\u0026...` 字面量的问题；YAML 分组保存改为构建完整快照后写盘并加同步，避免定时 `flush` 读到重建中的半成品；存储读取失败时保留内存中已加载的分组（不再清空在线玩家权限），`groups.yml` 解析异常不再抛出；`none` / `-` 作为保留名禁止创建分组，`/group create ... none` 按无父组处理；Web `PUT /api/groups/{name}` 先校验父组再写前缀 / 权重，父组非法不会部分生效；按 UUID 添加成员时校验玩家真实存在，避免写入幽灵成员 |
+| 3.3.2 | 完善内置权限组：`plu_groups` 新增 `parent` 列并支持多级父子组继承与循环检测（旧库启动时自动 `ALTER TABLE` 补列）；权限解析改为按权重降序、同组内子组优先于父组，高权重与子组可覆盖低权重 / 父组节点；`/group` 新增 `members`、`parent` 子命令，`create` 支持第 4 个参数指定父组，子命令 / 组名 / 玩家 / 权限节点全量 Tab 补全；分组前缀为空时回退父组前缀；改权限、改继承、`/plureload` 后对在线玩家立即重新注入权限并修复 Web 线程跨线程加权限问题；新增 `chat.enabled` / `chat.format` 聊天格式（默认关闭，支持 `{prefix}`、`{group}`、`{name}`、`{nick}`、`{display_name}`、`{message}`）；Web API 返回父组 / 子组并新增 `GET /api/groups/{name}/players`，后台支持父组编辑、成员查看 / 移除、权限搜索；修复 `extractJsonField` 空字符串解析错误 |
 | 3.3.1 | 扩展存储后端：`database.type` 支持 `mysql` / `postgresql` / `sqlite` / `mongodb` / `redis`（YAML 保持默认），内置 PostgreSQL / SQLite / MongoDB 驱动与轻量 Redis RESP 客户端；SQL 后端自动建表并适配 UPSERT / `INSERT OR IGNORE` / `ON CONFLICT` / 自增 ID；MongoDB 集合行存储与 Redis Hash 行存储；连接失败自动回退 YAML；新增加载完成启动横幅（控制台彩色输出 + `latest.log`，随语言切换）；修复 SQLite BIGINT 读取强转异常、`/plureload` 不重载数据库连接、禁用/非法后端状态残留等问题；同步更新中英文 README 与 `config.yml` |
 | 3.3.0 | 新增中英双语支持：`config.yml` 新增 `language: zh\|en`（默认 `zh`），`/plureload` 实时切换；新增内置英文词典（915 条，保留 & / § 颜色代码）与 `Lang` 翻译器；游戏内命令反馈、帮助、报错、踢出 / 封禁 / 白名单提示、默认菜单、菜单与玩家市场 GUI、命令告示牌、公告 / 规则书本、TAB、充值到账消息全部英文；Web 管理后台按语言翻译内嵌 JS / HTML 并通过 `window.__PLU_LANG__` 切换 Element Plus 语言包；`/pay` 玩家充值页提供整页英文版，公开充值 API 的报错与礼包名称 / 货币同步翻译；`/api/*` 错误 JSON 英文；README 补充语言配置说明 |
 | 3.2.0 | 完善自定义菜单：菜单项支持 `nbt` 标签与 `give` 点击发放；菜单可绑定短命令（`bind.command` / `bind.aliases`，动态注册 `/shop` 等）或绑定带 NBT 标签的物品（`bind.item`，右键打开）；新增 `/menu item <id> [player]` 发放绑定物品；新增全局自定义快捷指令（`shortcuts.yml`、`/shortcut`、`/shortcut reload`，支持别名、权限、冷却、占位符与循环保护）；Web 后台新增「快捷指令」页；统一扩展占位符变量（`{world}`、`{x}`/`{y}`/`{z}`、`{health}`、`{level}`、`{gamemode}`、`{ping}`、`{balance_raw}`、`{group}`、`{prefix}`、`{date}`、`{datetime}` 等，菜单 / 快捷指令 / NPC / 告示牌 / TAB 共用）；菜单完善：菜单权限、打开 / 点击音效、左键 / 右键独立命令、附魔光效、CustomModelData、玩家头颅皮肤、仅响应左右键、`/menu help` 与 `/menu open` |

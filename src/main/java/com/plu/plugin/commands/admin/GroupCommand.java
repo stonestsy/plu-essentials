@@ -143,13 +143,16 @@ public class GroupCommand implements CommandExecutor, TabCompleter {
             catch (Exception e) { Msg.send(sender, plugin.getPrefix() + "&c权重必须是整数。"); return; }
         }
         String parent = args.length > 4 ? args[4] : null;
+        // none / - 与 /group parent 的清除语义保持一致
+        if (parent != null && (parent.equalsIgnoreCase("none") || parent.equals("-"))) parent = null;
         if (parent != null && gm.get(parent) == null) {
             Msg.send(sender, plugin.getPrefix() + "&c父组不存在。");
             return;
         }
         GroupManager.Group g = gm.create(args[1], prefix, weight, parent);
         if (g == null) {
-            Msg.send(sender, plugin.getPrefix() + "&c创建失败：名称非法（仅限 a-z 0-9 _ -，最长 32）或已存在。");
+            Msg.send(sender, plugin.getPrefix()
+                    + "&c创建失败：名称非法（仅限 a-z 0-9 _ -，最长 32，none / - 为保留名）或已存在。");
             return;
         }
         Msg.send(sender, plugin.getPrefix() + "&a已创建分组 &e" + g.name);
@@ -217,8 +220,8 @@ public class GroupCommand implements CommandExecutor, TabCompleter {
         if (!requireAdmin(sender)) return;
         if (!gm.setParent(args[1], args[2])) {
             Msg.send(sender, plugin.getPrefix() + Lang.pick(
-                    "&c设置失败：父组不存在、与原父组相同，或会形成循环继承。",
-                    "&cFailed: parent does not exist, equals the current parent, or would create a cycle."));
+                    "&c设置失败：父组不存在，或会形成循环继承。",
+                    "&cFailed: parent does not exist or would create a cycle."));
             return;
         }
         String parentName = gm.getParent(args[1]);

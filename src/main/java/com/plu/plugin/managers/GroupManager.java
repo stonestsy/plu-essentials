@@ -69,14 +69,11 @@ public class GroupManager {
     // ---------------- 生命周期 ----------------
 
     public void load() {
-        // 先摘掉在线玩家身上的旧权限，避免重载后继续使用过期节点
-        if (Bukkit.isPrimaryThread()) {
-            for (Player player : Bukkit.getOnlinePlayers()) clear(player);
-        }
-        attachments.clear();
-        groups.clear();
-        playerGroups.clear();
-        data = null;
+        // 先读入临时快照，读取失败时保留内存中已有的分组，避免把玩家权限清空
+        Map<String, Group> loadedGroups = new LinkedHashMap<>();
+        Map<UUID, Set<String>> loadedPlayers = new LinkedHashMap<>();
+        FileConfiguration loadedData = null;
+        boolean success = true;
 
         if (db.isEnabled()) {
             try {
@@ -86,44 +83,70 @@ public class GroupManager {
                     g.weight = Values.asInt(r[2], 0);
                     g.permissions.addAll(splitPermissions((String) r[3]));
                     g.parent = normalizeGroupName(r[4] == null ? null : String.valueOf(r[4]));
-                    groups.put(g.name, g);
+                    loadedGroups.put(g.name, g);
                 }
                 for (Object[] r : db.query("SELECT uuid,group_name FROM " + db.getPrefix() + "player_groups")) {
                     try {
                         UUID uuid = UUID.fromString((String) r[0]);
-                        memberSet(uuid).add(String.valueOf(r[1]).toLowerCase(Locale.ROOT));
+                        loadedPlayers.computeIfAbsent(uuid, k -> new LinkedHashSet<>())
+                                .add(String.valueOf(r[1]).toLowerCase(Locale.ROOT));
                     } catch (IllegalArgumentException ignored) {}
                 }
             } catch (Exception e) {
+                success = false;
                 plugin.getLogger().warning("Failed to load groups from database: " + e.getMessage());
             }
         } else if (file.exists()) {
-            data = YamlConfiguration.loadConfiguration(file);
-            ConfigurationSection gs = data.getConfigurationSection("groups");
-            if (gs != null) {
-                for (String key : gs.getKeys(false)) {
-                    Group g = new Group(key.toLowerCase(Locale.ROOT));
-                    g.prefix = gs.getString(key + ".prefix", "");
-                    g.weight = gs.getInt(key + ".weight", 0);
-                    g.parent = normalizeGroupName(gs.getString(key + ".parent"));
-                    g.permissions.addAll(gs.getStringList(key + ".permissions"));
-                    groups.put(g.name, g);
+            try {
+                FileConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+                ConfigurationSection gs = yaml.getConfigurationSection("groups");
+                if (gs != null) {
+                    for (String key : gs.getKeys(false)) {
+                        Group g = new Group(key.toLowerCase(Locale.ROOT));
+                        g.prefix = gs.getString(key + ".prefix", "");
+                        g.weight = gs.getInt(key + ".weight", 0);
+                        g.parent = normalizeGroupName(gs.getString(key + ".parent"));
+                        g.permissions.addAll(gs.getStringList(key + ".permissions"));
+                        loadedGroups.put(g.name, g);
+                    }
                 }
-            }
-            ConfigurationSection ps = data.getConfigurationSection("players");
-            if (ps != null) {
-                for (String key : ps.getKeys(false)) {
-                    try {
-                        UUID uuid = UUID.fromString(key);
-                        Set<String> set = memberSet(uuid);
-                        for (String n : ps.getStringList(key)) {
-                            String name = normalizeGroupName(n);
-                            if (name != null) set.add(name);
-                        }
-                        if (set.isEmpty()) playerGroups.remove(uuid);
-                    } catch (IllegalArgumentException ignored) {}
+                ConfigurationSection ps = yaml.getConfigurationSection("players");
+                if (ps != null) {
+                    for (String key : ps.getKeys(false)) {
+                        try {
+                            UUID uuid = UUID.fromString(key);
+                            Set<String> set = new LinkedHashSet<>();
+                            for (String n : ps.getStringList(key)) {
+                                String name = normalizeGroupName(n);
+                                if (name != null) set.add(name);
+                            }
+                            if (!set.isEmpty()) loadedPlayers.put(uuid, set);
+                        } catch (IllegalArgumentException ignored) {}
+                    }
                 }
+                loadedData = yaml;
+            } catch (Exception e) {
+                success = false;
+                plugin.getLogger().warning("Failed to read groups.yml: " + e.getMessage());
             }
+        }
+
+        if (!success) {
+            plugin.getLogger().warning("Keeping previously loaded groups in memory (storage read failed).");
+            return;
+        }
+
+        // 读取成功后再替换内存数据，并摘掉在线玩家身上的旧权限
+        if (Bukkit.isPrimaryThread()) {
+            for (Player player : Bukkit.getOnlinePlayers()) clear(player);
+        }
+        attachments.clear();
+        groups.clear();
+        playerGroups.clear();
+        data = loadedData;
+        groups.putAll(loadedGroups);
+        for (Map.Entry<UUID, Set<String>> e : loadedPlayers.entrySet()) {
+            memberSet(e.getKey()).addAll(e.getValue());
         }
 
         // 保证默认组存在
@@ -149,9 +172,13 @@ public class GroupManager {
         applyOnline();
     }
 
-    public void flush() {
+    public synchronized void flush() {
         if (db.isEnabled() || data == null) return;
-        try { data.save(file); } catch (IOException e) { e.printStackTrace(); }
+        try {
+            data.save(file);
+        } catch (IOException e) {
+            plugin.getLogger().warning("Failed to save groups.yml: " + e.getMessage());
+        }
     }
 
     // ---------------- 分组操作 ----------------
@@ -175,11 +202,13 @@ public class GroupManager {
         return create(name, prefix, weight, null);
     }
 
-    /** 创建分组并指定父组；名称非法、已存在或父组不存在返回 null。 */
+    /** 创建分组并指定父组；名称非法（含保留名 none / -）、已存在或父组不存在返回 null。 */
     public Group create(String name, String prefix, int weight, String parentName) {
         if (name == null) return null;
         String key = name.trim().toLowerCase(Locale.ROOT);
-        if (key.isEmpty() || !key.matches("[a-z0-9_\\-]{1,32}")) return null;
+        // "none" / "-" 在父组参数里有特殊含义，不能作为分组名，否则成员查询与继承解析会不一致
+        if (key.isEmpty() || key.equals("none") || key.equals("-")
+                || !key.matches("[a-z0-9_\\-]{1,32}")) return null;
         if (groups.containsKey(key)) return null;
         String parent = normalizeGroupName(parentName);
         if (parent != null && !groups.containsKey(parent)) return null;
@@ -583,25 +612,25 @@ public class GroupManager {
         saveYaml();
     }
 
-    private void saveYaml() {
+    /** 用内存中的完整快照重写文件：避免并发保存时写出"正在重建"的半成品。 */
+    private synchronized void saveYaml() {
         if (db.isEnabled()) return;
-        if (data == null) data = new YamlConfiguration();
-        data.set("groups", null);
-        data.set("players", null);
+        YamlConfiguration cfg = new YamlConfiguration();
         for (Group g : groups.values()) {
             String base = "groups." + g.name + ".";
-            data.set(base + "prefix", g.prefix);
-            data.set(base + "weight", g.weight);
-            data.set(base + "parent", g.parent);
-            data.set(base + "permissions", new ArrayList<>(g.permissions));
+            cfg.set(base + "prefix", g.prefix);
+            cfg.set(base + "weight", g.weight);
+            cfg.set(base + "parent", g.parent);
+            cfg.set(base + "permissions", new ArrayList<>(g.permissions));
         }
         for (Map.Entry<UUID, Set<String>> e : playerGroups.entrySet()) {
-            data.set("players." + e.getKey(), new ArrayList<>(e.getValue()));
+            cfg.set("players." + e.getKey(), new ArrayList<>(e.getValue()));
         }
         try {
-            data.save(file);
+            cfg.save(file);
+            data = cfg;
         } catch (IOException e) {
-            e.printStackTrace();
+            plugin.getLogger().warning("Failed to save groups.yml: " + e.getMessage());
         }
     }
 
