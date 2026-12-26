@@ -60,6 +60,8 @@ public class GroupManager {
 
     private final Map<String, Group> groups = new ConcurrentHashMap<>();
     private final Map<UUID, Set<String>> playerGroups = new ConcurrentHashMap<>();
+    /** 玩家级限制覆盖：优先于分组限制。 */
+    private final Map<UUID, Map<String, Integer>> playerLimits = new ConcurrentHashMap<>();
     private final Map<UUID, PermissionAttachment> attachments = new ConcurrentHashMap<>();
 
     public GroupManager(Main plugin, DatabaseManager db) {
@@ -74,6 +76,7 @@ public class GroupManager {
         // 先读入临时快照，读取失败时保留内存中已有的分组，避免把玩家权限清空
         Map<String, Group> loadedGroups = new LinkedHashMap<>();
         Map<UUID, Set<String>> loadedPlayers = new LinkedHashMap<>();
+        Map<UUID, Map<String, Integer>> loadedPlayerLimits = new LinkedHashMap<>();
         FileConfiguration loadedData = null;
         boolean success = true;
 
@@ -93,6 +96,13 @@ public class GroupManager {
                         UUID uuid = UUID.fromString((String) r[0]);
                         loadedPlayers.computeIfAbsent(uuid, k -> new LinkedHashSet<>())
                                 .add(String.valueOf(r[1]).toLowerCase(Locale.ROOT));
+                    } catch (IllegalArgumentException ignored) {}
+                }
+                for (Object[] r : db.query("SELECT uuid,limit_key,value FROM " + db.getPrefix() + "player_limits")) {
+                    try {
+                        UUID uuid = UUID.fromString((String) r[0]);
+                        loadedPlayerLimits.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>())
+                                .put(String.valueOf(r[1]), Values.asInt(r[2], 0));
                     } catch (IllegalArgumentException ignored) {}
                 }
             } catch (Exception e) {
@@ -131,6 +141,19 @@ public class GroupManager {
                         } catch (IllegalArgumentException ignored) {}
                     }
                 }
+                ConfigurationSection pl = yaml.getConfigurationSection("player-limits");
+                if (pl != null) {
+                    for (String key : pl.getKeys(false)) {
+                        try {
+                            UUID uuid = UUID.fromString(key);
+                            ConfigurationSection ls = pl.getConfigurationSection(key);
+                            if (ls == null) continue;
+                            Map<String, Integer> m = new ConcurrentHashMap<>();
+                            for (String lk : ls.getKeys(false)) m.put(lk, ls.getInt(lk));
+                            if (!m.isEmpty()) loadedPlayerLimits.put(uuid, m);
+                        } catch (IllegalArgumentException ignored) {}
+                    }
+                }
                 loadedData = yaml;
             } catch (Exception e) {
                 success = false;
@@ -150,11 +173,13 @@ public class GroupManager {
         attachments.clear();
         groups.clear();
         playerGroups.clear();
+        playerLimits.clear();
         data = loadedData;
         groups.putAll(loadedGroups);
         for (Map.Entry<UUID, Set<String>> e : loadedPlayers.entrySet()) {
             memberSet(e.getKey()).addAll(e.getValue());
         }
+        playerLimits.putAll(loadedPlayerLimits);
 
         // 保证默认组存在
         if (!groups.containsKey(DEFAULT_GROUP)) {
@@ -409,7 +434,8 @@ public class GroupManager {
             new LimitDef("homes", "家园数量", "Home count", 0, 1000, "players"),
             new LimitDef("claims", "领地数量", "Claim count", 0, 1000, "claims"),
             new LimitDef("claim-radius", "领地半径", "Claim radius", 1, 64, "claims"),
-            new LimitDef("nickname-length", "昵称长度", "Nickname length", 1, 32, "nicknames"));
+            new LimitDef("nickname-length", "昵称长度", "Nickname length", 1, 32, "nicknames"),
+            new LimitDef("market-listings", "市场挂单数", "Market listings", 0, 100, "market"));
 
     public List<LimitDef> getLimitDefs() { return LIMIT_DEFS; }
 
@@ -427,6 +453,7 @@ public class GroupManager {
             case "claims" -> plugin.getConfig().getInt("claims.max-per-player", 2);
             case "claim-radius" -> plugin.getConfig().getInt("claims.max-radius", 16);
             case "nickname-length" -> plugin.getConfig().getInt("nickname.max-length", 16);
+            case "market-listings" -> plugin.getConfig().getInt("market.max-items-per-player", 10);
             default -> 0;
         };
     }
@@ -448,12 +475,66 @@ public class GroupManager {
         return true;
     }
 
-    /** 玩家生效的限制值（自身分组 → 父组 → 下一分组…），没有任何设置返回 null。 */
+    /** 玩家生效的限制值：玩家覆盖 → 自身分组 → 父组 → 下一分组…，都没有返回 null。 */
     public Integer getLimit(UUID uuid, String key) {
         if (uuid == null || key == null) return null;
+        Map<String, Integer> overrides = playerLimits.get(uuid);
+        if (overrides != null) {
+            Integer v = overrides.get(key);
+            if (v != null) return v;
+        }
         for (Group g : orderedGroups(uuid)) {
             Integer v = findGroupLimit(g, key);
             if (v != null) return v;
+        }
+        return null;
+    }
+
+    /** 设置 / 清除玩家级限制覆盖；value 为 null 表示清除。 */
+    public boolean setPlayerLimit(UUID uuid, String key, Integer value) {
+        LimitDef def = limitDef(key);
+        if (uuid == null || def == null) return false;
+        Map<String, Integer> map = playerLimits.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>());
+        if (value == null) {
+            if (map.remove(key) == null) return false;
+            if (map.isEmpty()) playerLimits.remove(uuid);
+        } else {
+            int v = Math.max(def.min(), Math.min(def.max(), value));
+            Integer old = map.put(key, v);
+            if (old != null && old == v) return false;
+        }
+        persistPlayerLimit(uuid, key);
+        return true;
+    }
+
+    /** 玩家自身的限制覆盖（不含分组），用于后台展示。 */
+    public Map<String, Integer> getPlayerLimitOverrides(UUID uuid) {
+        Map<String, Integer> m = uuid == null ? null : playerLimits.get(uuid);
+        return m == null ? Map.of() : new java.util.LinkedHashMap<>(m);
+    }
+
+    /** 某分组生效的限制值（自身 → 父组），未设置返回 null。 */
+    public Integer getGroupLimit(String groupName, String key) {
+        Group g = get(groupName);
+        if (g == null || key == null) return null;
+        return findGroupLimit(g, key);
+    }
+
+    /** 玩家限制值的来源：player / 分组名 / null（表示未设置，走配置默认值）。 */
+    public String getLimitSource(UUID uuid, String key) {
+        if (uuid == null || key == null) return null;
+        Map<String, Integer> overrides = playerLimits.get(uuid);
+        if (overrides != null && overrides.get(key) != null) return "player";
+        for (Group g : orderedGroups(uuid)) {
+            if (g.limits.get(key) != null) return g.name;
+            Set<String> seen = new java.util.HashSet<>();
+            String parent = g.parent;
+            while (parent != null && seen.add(parent)) {
+                Group pg = groups.get(parent);
+                if (pg == null) break;
+                if (pg.limits.get(key) != null) return pg.name;
+                parent = pg.parent;
+            }
         }
         return null;
     }
@@ -760,6 +841,27 @@ public class GroupManager {
         saveYaml();
     }
 
+    private void persistPlayerLimit(UUID uuid, String key) {
+        Map<String, Integer> map = playerLimits.get(uuid);
+        Integer value = map == null ? null : map.get(key);
+        if (db.isEnabled()) {
+            try {
+                if (value == null) {
+                    db.update("DELETE FROM " + db.getPrefix() + "player_limits WHERE uuid=? AND limit_key=?",
+                            uuid.toString(), key);
+                } else {
+                    db.update("INSERT INTO " + db.getPrefix() + "player_limits (uuid,limit_key,value) VALUES (?,?,?) "
+                                    + "ON DUPLICATE KEY UPDATE value=VALUES(value)",
+                            uuid.toString(), key, value);
+                }
+            } catch (Exception e) {
+                plugin.getLogger().warning("Failed to save player limit: " + e.getMessage());
+            }
+            return;
+        }
+        saveYaml();
+    }
+
     /** 用内存中的完整快照重写文件：避免并发保存时写出"正在重建"的半成品。 */
     private synchronized void saveYaml() {
         if (db.isEnabled()) return;
@@ -776,6 +878,11 @@ public class GroupManager {
         }
         for (Map.Entry<UUID, Set<String>> e : playerGroups.entrySet()) {
             cfg.set("players." + e.getKey(), new ArrayList<>(e.getValue()));
+        }
+        for (Map.Entry<UUID, Map<String, Integer>> e : playerLimits.entrySet()) {
+            for (Map.Entry<String, Integer> l : e.getValue().entrySet()) {
+                cfg.set("player-limits." + e.getKey() + "." + l.getKey(), l.getValue());
+            }
         }
         try {
             cfg.save(file);

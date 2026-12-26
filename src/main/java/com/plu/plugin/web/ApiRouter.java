@@ -81,6 +81,7 @@ public class ApiRouter {
                 }
                 case "/api/plugins" -> handlePlugins(exchange);
                 case "/api/worlds" -> handleWorlds(exchange);
+                case "/api/audit" -> handleAudit(exchange);
                 case "/api/group-limits" -> {
                     if (method.equals("GET")) handleGroupLimits(exchange);
                     else if (method.equals("POST")) handleGroupLimitSet(exchange);
@@ -96,6 +97,7 @@ public class ApiRouter {
                     else if (path.startsWith("/api/economy/")) handleEconomy(exchange, parts, method);
                     else if (path.startsWith("/api/permissions/")) handlePermissions(exchange, parts);
                     else if (path.startsWith("/api/groups")) handleGroups(exchange, parts, method);
+                    else if (path.startsWith("/api/player-limits/")) handlePlayerLimits(exchange, parts, method);
                     else if (path.startsWith("/api/homes/")) handleHomes(exchange, parts);
                     else if (path.startsWith("/api/ipbans")) handleIpBans(exchange, parts, method);
                     else if (path.startsWith("/api/whitelist")) handleWhitelist(exchange, parts, method);
@@ -661,10 +663,115 @@ public class ApiRouter {
             }
         }
         gm.setLimit(group, key, v);
+        audit("设置分组限制", group, key + "=" + (v == null ? "清除" : v));
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("success", true);
         result.put("limits", gm.getOwnLimits(group));
         WebServer.sendJson(exchange, 200, Json.stringify(result));
+    }
+
+    // ---------- Audit ----------
+    /** GET /api/audit?limit=200 —— 最近管理操作，最新在前；POST 清空。 */
+    private void handleAudit(HttpExchange exchange) throws IOException {
+        if (exchange.getRequestMethod().equals("POST")) {
+            plugin.getAuditManager().clear();
+            WebServer.sendJson(exchange, 200, "{\"success\":true}");
+            return;
+        }
+        int limit = 200;
+        String q = exchange.getRequestURI().getQuery();
+        if (q != null) {
+            for (String p : q.split("&")) {
+                if (p.startsWith("limit=")) {
+                    try { limit = Math.max(1, Math.min(1000, Integer.parseInt(p.substring(6)))); } catch (Exception ignored) {}
+                }
+            }
+        }
+        List<Map<String, Object>> logs = new ArrayList<>();
+        for (String[] r : plugin.getAuditManager().recent(limit)) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            long time = 0;
+            try { time = Long.parseLong(r[0]); } catch (NumberFormatException ignored) {}
+            m.put("time", time);
+            m.put("actor", r[1]);
+            m.put("action", r[2]);
+            m.put("target", r[3]);
+            m.put("detail", r[4]);
+            logs.add(m);
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("logs", logs);
+        data.put("count", logs.size());
+        WebServer.sendJson(exchange, 200, Json.stringify(data));
+    }
+
+    // ---------- Player limits ----------
+    /** GET|POST /api/player-limits/{player} —— 玩家级限制覆盖，value 为空表示清除。 */
+    private void handlePlayerLimits(HttpExchange exchange, String[] parts, String method) throws IOException {
+        if (parts.length < 4) {
+            WebServer.sendJson(exchange, 400, "{\"error\":\"player required\"}");
+            return;
+        }
+        var gm = plugin.getGroupManager();
+        String ref = parts[3];
+        UUID uuid = null;
+        try { uuid = UUID.fromString(ref); } catch (IllegalArgumentException ignored) {}
+        OfflinePlayer op = uuid != null ? Bukkit.getOfflinePlayer(uuid) : PlayerResolver.byName(ref);
+        if (op == null) {
+            WebServer.sendJson(exchange, 404, "{\"error\":\"unknown player\"}");
+            return;
+        }
+        UUID id = op.getUniqueId();
+        String name = gm.displayName(id);
+
+        if (method.equals("POST")) {
+            String body = WebServer.readBody(exchange);
+            String key = extractJsonField(body, "key");
+            String value = extractJsonField(body, "value");
+            if (key == null || gm.limitDef(key) == null) {
+                WebServer.sendJson(exchange, 400, "{\"error\":\"unknown limit key\"}");
+                return;
+            }
+            Integer v = null;
+            if (value != null && !value.isBlank() && !value.equalsIgnoreCase("null")) {
+                try {
+                    v = Integer.parseInt(value.trim());
+                } catch (NumberFormatException e) {
+                    WebServer.sendJson(exchange, 400, "{\"error\":\"value must be a number\"}");
+                    return;
+                }
+            }
+            gm.setPlayerLimit(id, key, v);
+            audit("设置玩家限制", name, key + "=" + (v == null ? "清除" : v));
+        } else if (!method.equals("GET")) {
+            WebServer.sendJson(exchange, 405, "{\"error\":\"method not allowed\"}");
+            return;
+        }
+
+        List<Map<String, Object>> defs = new ArrayList<>();
+        Map<String, Object> effective = new LinkedHashMap<>();
+        Map<String, Object> sources = new LinkedHashMap<>();
+        for (var d : gm.getLimitDefs()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("key", d.key());
+            m.put("label", Lang.pick(d.zhName(), d.enName()));
+            m.put("min", d.min());
+            m.put("max", d.max());
+            m.put("default", gm.defaultLimit(d.key()));
+            defs.add(m);
+            Integer v = gm.getLimit(id, d.key());
+            effective.put(d.key(), v);
+            String src = gm.getLimitSource(id, d.key());
+            sources.put(d.key(), src == null ? "default" : src);
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("player", name);
+        data.put("uuid", id.toString());
+        data.put("overrides", gm.getPlayerLimitOverrides(id));
+        data.put("effective", effective);
+        data.put("sources", sources);
+        data.put("defs", defs);
+        WebServer.sendJson(exchange, 200, Json.stringify(data));
     }
 
     // ---------- Group management ----------
@@ -713,6 +820,8 @@ public class ApiRouter {
                         "{\"error\":\"invalid or duplicate name (none/- reserved), or unknown parent\"}");
                 return;
             }
+            audit("创建分组", g.name,
+                    "prefix=" + g.prefix + " weight=" + g.weight + " parent=" + (g.parent == null ? "-" : g.parent));
             WebServer.sendJson(exchange, 200, Json.stringify(Map.of("success", true, "name", g.name)));
             return;
         }
@@ -746,6 +855,7 @@ public class ApiRouter {
 
         if (method.equals("DELETE") && parts.length == 4) {
             boolean ok = gm.delete(group);
+            if (ok) audit("删除分组", group, "");
             WebServer.sendJson(exchange, ok ? 200 : 400, Json.stringify(Map.of("success", ok)));
             return;
         }
@@ -769,6 +879,7 @@ public class ApiRouter {
                 }
             }
             boolean ok = remove ? gm.removePermission(group, permission) : gm.addPermission(group, permission);
+            if (ok) audit(remove ? "移除权限" : "添加权限", group, permission);
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("success", ok);
             // 未注册节点仅提示，不阻止保存
@@ -802,6 +913,7 @@ public class ApiRouter {
             if (method.equals("POST")) ok = gm.addPlayer(op.getUniqueId(), group);
             else if (method.equals("DELETE")) ok = gm.removePlayer(op.getUniqueId(), group);
             else ok = false;
+            if (ok) audit(method.equals("POST") ? "添加成员" : "移除成员", group, gm.displayName(op.getUniqueId()));
             WebServer.sendJson(exchange, ok ? 200 : 400, Json.stringify(Map.of("success", ok)));
             return;
         }
@@ -825,11 +937,19 @@ public class ApiRouter {
             if (weightStr != null) {
                 try { gm.setWeight(group, Integer.parseInt(weightStr)); } catch (Exception ignored) {}
             }
+            audit("更新分组", group, "prefix=" + (prefix == null ? "-" : prefix)
+                    + " weight=" + (weightStr == null ? "-" : weightStr)
+                    + " parent=" + (parent == null ? "-" : (parent.isEmpty() ? "none" : parent)));
             WebServer.sendJson(exchange, 200, "{\"success\":true}");
             return;
         }
 
         WebServer.sendJson(exchange, 400, "{\"error\":\"Bad request\"}");
+    }
+
+    /** 记录一次 Web 端管理操作。 */
+    private void audit(String action, String target, String detail) {
+        if (plugin.getAuditManager() != null) plugin.getAuditManager().log("web", action, target, detail);
     }
 
     // ---------- Homes ----------

@@ -3,7 +3,10 @@
     <template #header>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <b>权限组 ({{ groups.length }})</b>
-        <el-button type="primary" size="small" @click="openCreate">新建分组</el-button>
+        <span>
+          <el-button size="small" @click="limitsVisible = true">分组限制</el-button>
+          <el-button type="primary" size="small" @click="openCreate">新建分组</el-button>
+        </span>
       </div>
     </template>
 
@@ -21,6 +24,12 @@
       <el-table-column prop="weight" label="权重" width="80" />
       <el-table-column label="权限节点" width="100">
         <template #default="{ row }">{{ row.permissions.length }}</template>
+      </el-table-column>
+      <el-table-column label="限制" width="160">
+        <template #default="{ row }">
+          <span v-if="limitText(row)" style="font-size:12px">{{ limitText(row) }}</span>
+          <span v-else style="color:#8b98a9">-</span>
+        </template>
       </el-table-column>
       <el-table-column label="成员" width="90">
         <template #default="{ row }">
@@ -87,6 +96,7 @@
     <div style="display:flex;gap:8px;margin-bottom:12px">
       <el-input v-model="permInput" placeholder="如 plu.fly 或 -plu.god（前缀 - 表示否定）" />
       <el-button type="primary" @click="addPerm">添加</el-button>
+      <el-button type="success" @click="grantAll">授予 plu.*</el-button>
     </div>
     <el-input v-model="permFilter" placeholder="搜索权限节点" clearable style="margin-bottom:8px" />
     <el-table :data="filteredPerms" size="small" max-height="360">
@@ -122,14 +132,17 @@
     </el-table>
     <el-empty v-if="members.length === 0" description="暂无成员" :image-size="60" />
   </el-dialog>
+  <GroupLimitsDialog v-model="limitsVisible" />
 </template>
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../api'
+import GroupLimitsDialog from '../components/GroupLimitsDialog.vue'
 
 const groups = ref([])
+const limitsVisible = ref(false)
 
 const createVisible = ref(false)
 const createForm = reactive({ name: '', prefix: '', weight: '0', parent: '' })
@@ -217,6 +230,25 @@ async function addPerm() {
 async function removePerm(perm) {
   await api.post('/api/groups/' + permGroup.value + '/permissions', { permission: perm, action: 'remove' })
   await refreshPerms()
+}
+
+/** 一键授予本插件全部权限（plu.* 通配节点）。 */
+async function grantAll() {
+  if (perms.value.some(p => p.perm === 'plu.*')) { ElMessage.info('已拥有 plu.*'); return }
+  await api.post('/api/groups/' + permGroup.value + '/permissions', { permission: 'plu.*', action: 'add' })
+  ElMessage.success('已授予 plu.*（本插件全部权限）')
+  await refreshPerms()
+}
+
+function limitText(row) {
+  const l = row.limits
+  if (!l) return ''
+  return Object.entries(l).map(([k, v]) => limitLabel(k) + v).join('  ')
+}
+
+function limitLabel(key) {
+  const map = { homes: '家园', claims: '领地', 'claim-radius': '半径', 'nickname-length': '昵称', 'market-listings': '挂单' }
+  return map[key] || key
 }
 
 async function refreshPerms() {

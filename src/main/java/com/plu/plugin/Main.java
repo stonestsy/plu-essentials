@@ -48,6 +48,7 @@ public final class Main extends JavaPlugin {
     private NpcManager npcManager;
     private SignManager signManager;
     private RechargeManager rechargeManager;
+    private AuditManager auditManager;
     private DatabaseManager databaseManager;
     private WebServer webServer;
     private long enableTime;
@@ -64,6 +65,7 @@ public final class Main extends JavaPlugin {
         databaseManager.connect();
 
         // Managers
+        this.auditManager = new AuditManager(this);
         this.homeManager = new HomeManager(this, databaseManager);
         this.tpaManager = new TpaManager(this);
         this.kitManager = new KitManager(this);
@@ -322,6 +324,7 @@ public final class Main extends JavaPlugin {
     public PlayerStatsManager getPlayerStatsManager() { return playerStatsManager; }
     public EconomyManager getEconomyManager() { return economyManager; }
     public GroupManager getGroupManager() { return groupManager; }
+    public AuditManager getAuditManager() { return auditManager; }
     public MarketManager getMarketManager() { return marketManager; }
     public ClaimManager getClaimManager() { return claimManager; }
     public LoginManager getLoginManager() { return loginManager; }

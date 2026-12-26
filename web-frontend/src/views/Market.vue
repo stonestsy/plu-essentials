@@ -3,9 +3,12 @@
     <template #header>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <b>玩家市场上架 ({{ listings.length }})</b>
-        <el-tag :type="available ? 'success' : 'danger'">
-          {{ available ? '经济系统正常' : '经济系统已关闭（economy.enabled）' }}
-        </el-tag>
+        <span style="display:flex;align-items:center;gap:8px">
+          <el-button size="small" @click="limitsVisible = true">分组限制</el-button>
+          <el-tag :type="available ? 'success' : 'danger'">
+            {{ available ? '经济系统正常' : '经济系统已关闭（economy.enabled）' }}
+          </el-tag>
+        </span>
       </div>
     </template>
     <el-table :data="listings" stripe size="small">
@@ -29,14 +32,17 @@
       </el-table-column>
     </el-table>
   </el-card>
+  <GroupLimitsDialog v-model="limitsVisible" :keys="['market-listings']" />
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../api'
+import GroupLimitsDialog from '../components/GroupLimitsDialog.vue'
 
 const listings = ref([])
+const limitsVisible = ref(false)
 const available = ref(false)
 
 onMounted(load)

@@ -47,6 +47,7 @@ public class GroupCommand implements CommandExecutor, TabCompleter {
             case "parent" -> parent(sender, gm, args);
             case "perm" -> perm(sender, gm, args);
             case "perms" -> perms(sender, gm, args);
+            case "limit" -> limit(sender, gm, args);
             case "add" -> addPlayer(sender, gm, args);
             case "remove" -> removePlayer(sender, gm, args);
             case "check" -> check(sender, gm, args);
@@ -156,6 +157,8 @@ public class GroupCommand implements CommandExecutor, TabCompleter {
                     + "&c创建失败：名称非法（仅限 a-z 0-9 _ -，最长 32，none / - 为保留名）或已存在。");
             return;
         }
+        audit(sender, "创建分组", g.name, "prefix=" + prefix + " weight=" + weight
+                + " parent=" + (parent == null ? "-" : parent));
         Msg.send(sender, plugin.getPrefix() + "&a已创建分组 &e" + g.name);
     }
 
@@ -166,6 +169,7 @@ public class GroupCommand implements CommandExecutor, TabCompleter {
             Msg.send(sender, plugin.getPrefix() + "&c删除失败：分组不存在，或试图删除 default。");
             return;
         }
+        audit(sender, "删除分组", args[1].toLowerCase(), "");
         Msg.send(sender, plugin.getPrefix() + "&a已删除分组 &e" + args[1].toLowerCase());
     }
 
@@ -266,6 +270,7 @@ public class GroupCommand implements CommandExecutor, TabCompleter {
             Msg.send(sender, plugin.getPrefix() + "&c操作失败：分组不存在，或节点无变化。");
             return;
         }
+        audit(sender, add ? "添加权限" : "移除权限", group.toLowerCase(), perm);
         Msg.send(sender, Lang.pick(
                 plugin.getPrefix() + (add ? "&a已为 " : "&c已从 ") + "&e" + group.toLowerCase()
                         + " &7" + (add ? "添加" : "移除") + " &f" + perm,
@@ -277,6 +282,64 @@ public class GroupCommand implements CommandExecutor, TabCompleter {
                     "&e提示: 该节点未在服务端注册，通常不会生效（已保存）。",
                     "&eWarning: this node is not registered on the server and likely has no effect (saved anyway)."));
         }
+    }
+
+    /** /group limit <组名> [<键> <值|none>] —— 查看或设置分组限制。 */
+    private void limit(CommandSender sender, GroupManager gm, String[] args) {
+        if (args.length < 2) {
+            Msg.send(sender, plugin.getPrefix() + "&c用法: /group limit <组名> [<键> <值|none>]");
+            return;
+        }
+        GroupManager.Group g = gm.get(args[1]);
+        if (g == null) { Msg.send(sender, plugin.getPrefix() + "&c分组不存在。"); return; }
+        if (args.length >= 4) {
+            if (!requireAdmin(sender)) return;
+            String key = args[2].toLowerCase(Locale.ROOT);
+            GroupManager.LimitDef def = gm.limitDef(key);
+            if (def == null) {
+                Msg.send(sender, plugin.getPrefix() + "&c未知限制键，可用: &f" + String.join(", ", limitKeys(gm)));
+                return;
+            }
+            Integer value = null;
+            if (!args[3].equalsIgnoreCase("none") && !args[3].equals("-")) {
+                try {
+                    value = Integer.parseInt(args[3]);
+                } catch (NumberFormatException e) {
+                    Msg.send(sender, plugin.getPrefix() + "&c值必须是整数，或 none 表示清除。");
+                    return;
+                }
+            }
+            if (value != null && (value < def.min() || value > def.max())) {
+                Msg.send(sender, plugin.getPrefix() + "&c范围: " + def.min() + "-" + def.max());
+                return;
+            }
+            gm.setLimit(g.name, key, value);
+            audit(sender, "设置分组限制", g.name, key + "=" + (value == null ? "none" : value));
+            Msg.send(sender, Lang.pick(
+                    plugin.getPrefix() + "&a已设置 &e" + g.name + " &7" + key + " = &f"
+                            + (value == null ? "继承" : String.valueOf(value)),
+                    plugin.getPrefix() + "&aSet &e" + g.name + " &7" + key + " = &f"
+                            + (value == null ? "inherit" : String.valueOf(value))));
+            return;
+        }
+        Msg.send(sender, plugin.getPrefix() + Lang.pick(
+                "&e" + g.name + " &7限制:", "&e" + g.name + " &7limits:"));
+        for (GroupManager.LimitDef d : gm.getLimitDefs()) {
+            Integer eff = gm.getGroupLimit(g.name, d.key());
+            boolean own = gm.getOwnLimits(g.name).get(d.key()) != null;
+            String shown = eff == null
+                    ? Lang.pick("默认 ", "default ") + gm.defaultLimit(d.key())
+                    : String.valueOf(eff);
+            String src = own ? Lang.pick("&7(本组)", "&7(own)")
+                    : (eff != null ? Lang.pick("&7(继承)", "&7(inherited)") : "");
+            Msg.send(sender, "  &7" + Lang.pick(d.zhName(), d.enName()) + " &f" + shown + " " + src);
+        }
+    }
+
+    private List<String> limitKeys(GroupManager gm) {
+        List<String> keys = new ArrayList<>();
+        for (GroupManager.LimitDef d : gm.getLimitDefs()) keys.add(d.key());
+        return keys;
     }
 
     /** 列出分组的直接权限节点与继承来源节点。 */
@@ -330,6 +393,7 @@ public class GroupCommand implements CommandExecutor, TabCompleter {
             Msg.send(sender, plugin.getPrefix() + "&c添加失败：分组不存在，或玩家已在该组。");
             return;
         }
+        audit(sender, "添加成员", args[2].toLowerCase(), args[1]);
         Msg.send(sender, Lang.pick(
                 plugin.getPrefix() + "&a已将 &e" + args[1] + " &a加入分组 &e" + args[2].toLowerCase(),
                 plugin.getPrefix() + "&aAdded &e" + args[1] + " &ato group &e" + args[2].toLowerCase()));
@@ -347,6 +411,7 @@ public class GroupCommand implements CommandExecutor, TabCompleter {
             Msg.send(sender, plugin.getPrefix() + "&c移除失败：分组不存在，或玩家不在该组。");
             return;
         }
+        audit(sender, "移除成员", args[2].toLowerCase(), args[1]);
         Msg.send(sender, Lang.pick(
                 plugin.getPrefix() + "&a已将 &e" + args[1] + " &a从分组 &e" + args[2].toLowerCase() + " &a移除",
                 plugin.getPrefix() + "&aRemoved &e" + args[1] + " &afrom group &e" + args[2].toLowerCase()));
@@ -391,12 +456,20 @@ public class GroupCommand implements CommandExecutor, TabCompleter {
         }
     }
 
+    /** 记录一次管理操作到审计日志。 */
+    private void audit(CommandSender sender, String action, String target, String detail) {
+        if (plugin.getAuditManager() != null) {
+            plugin.getAuditManager().log(sender.getName(), action, target, detail);
+        }
+    }
+
     private void help(CommandSender sender) {
         Msg.send(sender, plugin.getPrefix() + "&6内置权限组");
         Msg.send(sender, "  &e/group list &7- 查看所有分组");
         Msg.send(sender, "  &e/group info <组名> &7- 查看分组详情与权限");
         Msg.send(sender, "  &e/group members <组名> &7- 查看分组成员");
         Msg.send(sender, "  &e/group perms <组名> &7- 查看直接与继承的权限节点");
+        Msg.send(sender, "  &e/group limit <组名> [<键> <值|none>] &7- 查看/设置分组限制");
         Msg.send(sender, "  &e/group check [玩家] &7- 查看玩家分组与生效权限数");
         if (sender.hasPermission("plu.group.admin")) {
             Msg.send(sender, "  &e/group create <组名> [前缀] [权重] [父组] &7- 创建");
@@ -416,13 +489,13 @@ public class GroupCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         GroupManager gm = plugin.getGroupManager();
         if (args.length == 1) {
-            return filter(List.of("list", "info", "members", "check", "perms",
+            return filter(List.of("list", "info", "members", "check", "perms", "limit",
                     "create", "delete", "prefix", "weight", "parent", "perm", "add", "remove"), args[0]);
         }
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 2) {
             return switch (sub) {
-                case "info", "members", "delete", "prefix", "weight", "parent", "perm", "perms" ->
+                case "info", "members", "delete", "prefix", "weight", "parent", "perm", "perms", "limit" ->
                         filter(groupNames(gm), args[1]);
                 case "add", "remove", "check" -> filter(onlineNames(), args[1]);
                 default -> List.of();
@@ -430,6 +503,7 @@ public class GroupCommand implements CommandExecutor, TabCompleter {
         }
         if (args.length == 3) {
             if (sub.equals("perm")) return filter(List.of("add", "remove"), args[2]);
+            if (sub.equals("limit")) return filter(limitKeys(gm), args[2]);
             if (sub.equals("parent")) {
                 List<String> names = groupNames(gm);
                 names.remove(args[1].toLowerCase(Locale.ROOT));
@@ -440,6 +514,9 @@ public class GroupCommand implements CommandExecutor, TabCompleter {
         }
         if (args.length == 4 && sub.equals("perm")) {
             return filter(permissionNodes(), args[3]);
+        }
+        if (args.length == 4 && sub.equals("limit")) {
+            return filter(List.of("none"), args[3]);
         }
         return List.of();
     }

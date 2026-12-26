@@ -7,7 +7,7 @@ Player features · Admin tools · Economy · Player market · Land claims · Rec
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-26.1%20%7C%201.21.3%2B-62B47A?style=flat-square)
 ![Java](https://img.shields.io/badge/Java-21-orange?style=flat-square)
-![Version](https://img.shields.io/badge/version-3.3.4-blue?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.3.5-blue?style=flat-square)
 ![API](https://img.shields.io/badge/api--version-1.21-lightgrey?style=flat-square)
 ![Economy](https://img.shields.io/badge/economy-built--in-2ea44f?style=flat-square)
 ![Groups](https://img.shields.io/badge/groups-built--in-2ea44f?style=flat-square)
@@ -51,10 +51,10 @@ No heavyweight frameworks are used. The Web frontend is a Vue 3 build packed int
 
 | Item | Description |
 |------|-------------|
-| Version | 3.3.4 |
+| Version | 3.3.5 |
 | Server | Bukkit / Spigot / Paper **26.1.x**, compatible with **1.21.3+** |
 | Java | 21+ (MC 26.1 servers require Java 25) |
-| Artifact | `PluEssentials-3.3.4.jar` (~23 MB, bundles MySQL / PostgreSQL / SQLite / MongoDB drivers and frontend assets) |
+| Artifact | `PluEssentials-3.3.5.jar` (~23 MB, bundles MySQL / PostgreSQL / SQLite / MongoDB drivers and frontend assets) |
 | External dependencies | **None** (economy, groups, Web panel, recharge, NPCs all built in; Citizens optional) |
 
 ---
@@ -130,7 +130,7 @@ Open `http://<server-ip>:8080/` in a browser:
 ### 2. Installation
 
 ```text
-1. Download PluEssentials-3.3.4.jar
+1. Download PluEssentials-3.3.5.jar
 2. Put it into the server's plugins/ directory
 3. Start the server; config and data files are generated under plugins/PluEssentials/
 4. Done — economy, permission groups and the Web panel work out of the box, no dependencies needed
@@ -549,6 +549,10 @@ Used for event giveaways, compensation, or promotions; each code can limit total
 | POST DELETE | `/api/groups/{name}/players/{player}` | Add / remove player from group (name or UUID) |
 | GET | `/api/group-limits` | Limit definitions (key, range, default, page) plus each group's values |
 | POST | `/api/group-limits` | `{"group":"vip","key":"homes","value":"10"}`; empty `value` clears it (inherit) |
+| GET | `/api/player-limits/{player}` | Player overrides, effective values, **sources** (player / group name / default) and limit definitions (name or UUID) |
+| POST | `/api/player-limits/{player}` | `{"key":"homes","value":"20"}`; empty `value` removes the override |
+| GET | `/api/audit?limit=200` | Recent management actions (time, actor, action, target, detail) |
+| POST | `/api/audit` | Clear the audit log (the clear action itself is recorded) |
 | GET | `/api/homes/{player}` | Home list and limit |
 | GET | `/api/market` | Listing list (includes `available` indicating economy availability) |
 | DELETE | `/api/market/{id}` | Delete a listing |
@@ -617,8 +621,13 @@ Limits resolve as "highest-weight group → child group → parent group → per
 | `claims` | Claim count | 0-1000 | Claims page | `claims.max-per-player` |
 | `claim-radius` | Claim radius | 1-64 | Claims page | `claims.max-radius` |
 | `nickname-length` | Nickname length | 1-32 | Nicknames page | `nickname.max-length` |
+| `market-listings` | Market listings | 0-100 | Market page | `market.max-items-per-player` |
 
-Group limits take precedence over the legacy `plu.home.limit.*` nodes and fall back to them when unset. `/group check <player>` also prints the four effective values. Storage: `groups.<name>.limits` in YAML and `plu_groups.limits` in databases (column migrated automatically).
+Group limits take precedence over the legacy `plu.home.limit.*` nodes and fall back to them when unset. **Per-player overrides** beat group limits: use the "Limits" button on each Players row (leave empty to remove the override). `/group check <player>` prints every effective limit, and `/group limit` shows or sets group limits in game. The player limits dialog labels each value's source (**player override / group / default**). The Groups page shows a "Limits" column and offers a one-click "Grant plu.*". Storage: `groups.<name>.limits` and `player-limits.<uuid>.<key>` in YAML, `plu_groups.limits` and `plu_player_limits` in databases (columns / tables migrated automatically).
+
+### Audit log
+
+Every management action (group create / delete / update, permission add / remove, member add / remove, group limit and player limit changes) is appended to `plugins/PluEssentials/audit.log` (tab separated, trimmed beyond 1 MB). View it in the new **Audit log** page (last 100 / 300 / 1000, filter by actor or keyword, one-click clear which records itself) or via `GET /api/audit?limit=200` / `POST /api/audit`; the actor is `web` or the in-game player name.
 
 ### Commands
 
@@ -628,6 +637,7 @@ Group limits take precedence over the legacy `plu.home.limit.*` nodes and fall b
 | `/group info <group>` | `plu.group` | Group details, inheritance chain, children, member count and all nodes |
 | `/group members <group>` | `plu.group` | List group members (online / offline) |
 | `/group perms <group>` | `plu.group` | Direct nodes plus nodes inherited from each parent group |
+| `/group limit <group> [<key> <value\|none>]` | `plu.group.admin` | Show group limits (with inheritance source), or set / clear one (`none` = inherit) |
 | `/group check [player]` | `plu.group` | Player groups, primary group, inheritance chain, effective permission count and limits |
 | `/group create <group> [prefix] [weight] [parent]` | `plu.group.admin` | Create a group |
 | `/group delete <group>` | `plu.group.admin` | Delete a group (`default` is protected; children lose the inheritance) |
@@ -1664,7 +1674,7 @@ cd ..
 mvn clean package
 ```
 
-Artifact: `target/PluEssentials-3.3.4.jar`
+Artifact: `target/PluEssentials-3.3.5.jar`
 
 > Backend compilation uses `-Xlint:all,-classfile` and builds with zero warnings.
 > The MySQL driver and Vue assets are shaded into the jar by `maven-shade-plugin`, resulting in ~5.3 MB.
@@ -1848,6 +1858,7 @@ Minecraft 26.1 servers require **Java 25** (`class file version 69`). Starting w
 
 | Version | Highlights |
 |---------|------------|
+| **3.3.5** | Limits and auditing: adds a `market-listings` limit enforced by `/market` and editable from the Market page; the Groups page gains a "Limits" column and one-click "Grant plu.*"; adds **per-player limit overrides** (they beat group limits, edited per player on the Players page, stored in `player-limits.<uuid>` / the new `plu_player_limits` table); adds an **audit log** (`audit.log`, the new Audit log page and `GET /api/audit`) covering group create / update / delete, permission and member changes, and group / player limit edits; also adds `/group limit` for in-game limit management, limit source labels in the player dialog, and audit filters plus one-click clear (`POST /api/audit`) |
 | **3.3.4** | Permission node improvements: `plugin.yml` now registers the `plu.*` wildcard (`children: {'*': true}`) so one node grants all PluEssentials permissions; `/group perms <group>` lists direct nodes and nodes inherited from each parent; permission nodes are validated (optional `-`, charset `a-z A-Z 0-9 _ - . *`, dot placement, max 100) and invalid ones are rejected; unregistered nodes are saved with a warning instead of being blocked, in both commands and the Web API; adds per-group numeric limits (home count, claim count, claim radius, nickname length) editable from the Players / Claims / Nicknames pages via "Group limits", resolved by weight and inheritance and taking precedence over the legacy permission nodes, and `/group check` now prints the effective limits |
 | **3.3.3** | Permission-group fixes: `extractJsonField` now restores JSON string escapes (`\uXXXX`, `\"`, `\\`, etc.) and skips field names that appear inside values, fixing colored prefixes / non-ASCII text being stored as `\u0026...` literals; YAML group saving builds a complete snapshot before writing and is synchronized, so periodic `flush` cannot read a half-rebuilt file; a failed storage read keeps previously loaded groups in memory (online permissions are no longer cleared) and a broken `groups.yml` no longer throws; `none` / `-` are reserved and cannot be used as group names, while `/group create ... none` means "no parent"; `PUT /api/groups/{name}` validates the parent before writing prefix / weight, so an invalid parent no longer partially applies; adding a member by UUID requires the player to exist, preventing phantom members |
 | 3.3.2 | Completed built-in permission groups: added a `parent` column to `plu_groups` with multi-level inheritance and cycle detection (older databases get an automatic `ALTER TABLE` on startup); permission resolution now goes by descending weight with the child overriding its parent inside a group, so higher-weight groups and children override lower-weight / parent nodes; `/group` gains `members` and `parent` sub-commands, `create` accepts a fourth parent argument, and sub-commands / group names / players / permission nodes all support tab completion; an empty group prefix falls back to the parent prefix; permission and inheritance changes as well as `/plureload` immediately reapply attachments to online players, fixing off-main-thread attachment writes from the web panel; added `chat.enabled` / `chat.format` (disabled by default, supports `{prefix}`, `{group}`, `{name}`, `{nick}`, `{display_name}`, `{message}`); Web API returns parents / children and adds `GET /api/groups/{name}/players`, with parent editing, member view / removal and permission search in the panel; fixed `extractJsonField` parsing of empty strings |

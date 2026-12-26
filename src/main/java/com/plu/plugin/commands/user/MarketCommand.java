@@ -63,7 +63,10 @@ public class MarketCommand implements CommandExecutor {
             return;
         }
 
-        int max = plugin.getConfig().getInt("market.max-items-per-player", 10);
+        Integer groupLimit = plugin.getGroupManager() != null
+                ? plugin.getGroupManager().getLimit(player.getUniqueId(), "market-listings") : null;
+        int max = groupLimit != null ? Math.max(0, groupLimit)
+                : plugin.getConfig().getInt("market.max-items-per-player", 10);
         if (plugin.getMarketManager().getBySeller(player.getUniqueId()).size() >= max) {
             Msg.send(player, plugin.getPrefix() + "&c每个玩家最多上架 " + max + " 件物品。");
             return;

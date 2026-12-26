@@ -206,6 +206,8 @@ public final class StorageSchema {
                 str("parent", 64), text("limits")));
         add(table("player_groups", null, pk("uuid", "group_name"),
                 str("uuid", 36), str("group_name", 64)));
+        add(table("player_limits", null, pk("uuid", "limit_key"),
+                str("uuid", 36), str("limit_key", 64), integer("value")));
         add(table("pay_orders", null, pk("no"),
                 str("no", 40), str("uuid", 36), str("player", 64), str("package_id", 32),
                 big("amount_fen"), dbl("coins"), str("status", 16), big("created"), big("paid_at"),

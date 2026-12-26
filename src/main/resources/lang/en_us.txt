@@ -921,4 +921,46 @@ world,x,y,z (与玩家二选一)	world,x,y,z (or use a player)
 父组	Parent
 子组: 	Children: 
 继承链: 	Inheritance chain: 
+分组限制	Group limits
+限制	Limits
+授予 plu.*	Grant plu.*
+已授予 plu.*（本插件全部权限）	Granted plu.* (all permissions of this plugin)
+已拥有 plu.*	Already has plu.*
+玩家限制 - 	Player limits - 
+玩家覆盖优先于分组限制与配置默认值；留空表示不覆盖。	Player overrides take precedence over group limits and config defaults; leave empty to remove the override.
+留空表示不单独设置：依次回退父组 → 权限节点 → 配置默认值。修改后立即对在线玩家生效。	Leave empty to inherit: falls back to the parent group, then permission nodes, then the config default. Changes apply to online players immediately.
+范围 	Range 
+生效 	Effective 
+范围为 	range is 
+请输入非负整数，留空表示不覆盖	Enter a non-negative integer, or leave empty to remove the override
+请输入非负整数，留空表示继承	Enter a non-negative integer, or leave empty to inherit
+已取消覆盖	Override removed
+已改为继承	Now inheriting
+审计日志	Audit log
+操作者	Actor
+对象	Target
+详情	Detail
+暂无审计记录	No audit records
+最近 100	Last 100
+最近 300	Last 300
+最近 1000	Last 1000
+家园	Homes
+领地	Claims
+半径	Radius
+挂单	Listings
+玩家覆盖	Player override
+来自 	From 
+默认	Default
+操作者筛选	Filter by actor
+关键字 / 对象	Keyword / target
+清空	Clear
+确定清空全部审计日志？该操作不可恢复。	Clear the entire audit log? This cannot be undone.
+已清空	Cleared
+本组	own
+继承	inherited
+限制: 	limits: 
+未知限制键，可用: 	Unknown limit key, available: 
+值必须是整数，或 none 表示清除。	The value must be an integer, or "none" to clear.
+用法: /group limit <组名> [<键> <值|none>]	Usage: /group limit <group> [<key> <value|none>]
+设置分组限制	Set group limit
 

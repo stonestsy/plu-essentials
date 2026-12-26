@@ -7,7 +7,7 @@
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-26.1%20%7C%201.21.3%2B-62B47A?style=flat-square)
 ![Java](https://img.shields.io/badge/Java-21-orange?style=flat-square)
-![Version](https://img.shields.io/badge/version-3.3.4-blue?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.3.5-blue?style=flat-square)
 ![API](https://img.shields.io/badge/api--version-1.21-lightgrey?style=flat-square)
 ![Economy](https://img.shields.io/badge/economy-built--in-2ea44f?style=flat-square)
 ![Groups](https://img.shields.io/badge/groups-built--in-2ea44f?style=flat-square)
@@ -51,10 +51,10 @@ PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令�
 
 | 项目 | 说明 |
 |------|------|
-| 版本 | 3.3.4 |
+| 版本 | 3.3.5 |
 | 服务端 | Bukkit / Spigot / Paper **26.1.x**，兼容 **1.21.3+** |
 | Java | 21+（MC 26.1 服务端需要 Java 25） |
-| 产物 | `PluEssentials-3.3.4.jar`（约 23 MB，内含 MySQL / PostgreSQL / SQLite / MongoDB 驱动与前端资源） |
+| 产物 | `PluEssentials-3.3.5.jar`（约 23 MB，内含 MySQL / PostgreSQL / SQLite / MongoDB 驱动与前端资源） |
 | 外部依赖 | **无**（经济、权限组、Web 后台、充值、NPC 全部内置；Citizens 可选） |
 
 ---
@@ -130,7 +130,7 @@ PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令�
 ### 2. 安装
 
 ```text
-1. 下载 PluEssentials-3.3.4.jar
+1. 下载 PluEssentials-3.3.5.jar
 2. 放入服务端 plugins/ 目录
 3. 启动服务端，自动生成 plugins/PluEssentials/ 配置与数据文件
 4. 完成 —— 经济、权限组、Web 后台开箱即用，无需安装任何前置插件
@@ -550,6 +550,10 @@ market:
 | POST DELETE | `/api/groups/{name}/players/{player}` | 玩家入组 / 离组（支持玩家名或 UUID） |
 | GET | `/api/group-limits` | 限制项定义（键、范围、默认值、所属页面）与各分组的限制值 |
 | POST | `/api/group-limits` | `{"group":"vip","key":"homes","value":"10"}`，`value` 为空表示清除（回退继承） |
+| GET | `/api/player-limits/{player}` | 玩家限制覆盖、生效值、**来源**（player / 分组名 / default）与限制项定义（支持玩家名或 UUID） |
+| POST | `/api/player-limits/{player}` | `{"key":"homes","value":"20"}`，`value` 为空取消覆盖 |
+| GET | `/api/audit?limit=200` | 最近管理操作（时间、执行者、操作、对象、详情） |
+| POST | `/api/audit` | 清空审计日志（清空动作本身会留一条记录） |
 | GET | `/api/homes/{player}` | 家列表与上限 |
 | GET | `/api/market` | 上架列表（含 `available` 表示经济是否可用） |
 | DELETE | `/api/market/{id}` | 删除上架 |
@@ -618,8 +622,13 @@ flowchart LR
 | `claims` | 领地数量 | 0-1000 | 领地页 | `claims.max-per-player` |
 | `claim-radius` | 领地半径 | 1-64 | 领地页 | `claims.max-radius` |
 | `nickname-length` | 昵称长度 | 1-32 | 昵称页 | `nickname.max-length` |
+| `market-listings` | 市场挂单数 | 0-100 | 市场页 | `market.max-items-per-player` |
 
-分组限制优先于旧的 `plu.home.limit.*` 权限节点；未设置时按原逻辑回退。`/group check <玩家>` 会显示当前生效的四个限制值。数据存储：YAML 存在 `groups.<组名>.limits`，数据库存在 `plu_groups.limits`（列自动迁移）。
+分组限制优先于旧的 `plu.home.limit.*` 权限节点；未设置时按原逻辑回退。**玩家级覆盖**优先于分组限制：玩家页每行「限制」可按玩家单独设置（留空即取消覆盖）。`/group check <玩家>` 会显示当前生效的全部限制值，游戏内也可用 `/group limit` 查看与设置分组限制。玩家限制弹窗会标注每项来源（**玩家覆盖 / 来自某分组 / 默认**）。分组页可直接看到「限制」列，并在权限弹窗内一键「授予 plu.*」。数据存储：YAML 存在 `groups.<组名>.limits` 与 `player-limits.<uuid>.<键>`，数据库存在 `plu_groups.limits` 与 `plu_player_limits`（列 / 表自动迁移）。
+
+### 审计日志
+
+所有管理操作（创建 / 删除 / 更新分组、增删权限、增删成员、设置分组限制、设置玩家限制）都会写入 `plugins/PluEssentials/audit.log`（制表符分隔，超过 1 MB 自动裁剪），Web 端在「审计日志」页查看，支持最近 100 / 300 / 1000 条、按操作者与关键字筛选、一键清空（清空动作本身会留一条记录）；`GET /api/audit?limit=200` 同样可查，`POST /api/audit` 清空。执行者区分 `web` 与游戏内操作者名称。
 
 ### 命令
 
@@ -629,6 +638,7 @@ flowchart LR
 | `/group info <组名>` | `plu.group` | 查看分组详情、继承链、子组、成员数与全部权限节点 |
 | `/group members <组名>` | `plu.group` | 查看分组成员（在线 / 离线） |
 | `/group perms <组名>` | `plu.group` | 查看直接权限节点与各层父组继承来的节点 |
+| `/group limit <组名> [<键> <值\|none>]` | `plu.group.admin` | 查看分组限制（含继承来源），或设置/清除某一项（`none` = 继承） |
 | `/group check [玩家]` | `plu.group` | 查看玩家所属分组、主分组、继承链、生效权限数与各限制值 |
 | `/group create <组名> [前缀] [权重] [父组]` | `plu.group.admin` | 创建分组 |
 | `/group delete <组名>` | `plu.group.admin` | 删除分组（default 受保护，子组自动解除继承） |
@@ -1665,7 +1675,7 @@ cd ..
 mvn clean package
 ```
 
-产物：`target/PluEssentials-3.3.4.jar`
+产物：`target/PluEssentials-3.3.5.jar`
 
 > 后端编译启用了 `-Xlint:all,-classfile`，构建输出 0 警告。
 > MySQL 驱动与 Vue 资源由 `maven-shade-plugin` 打入 jar，最终约 5.3 MB。
@@ -1847,6 +1857,7 @@ Minecraft 26.1 服务端要求 **Java 25**（`class file version 69`）。用 Ja
 
 | 版本 | 主要变化 |
 |------|----------|
+| **3.3.5** | 限制体系扩展与审计：新增 `market-listings`（市场挂单数）限制并在 `/market` 上架时生效，市场页可编辑分组限制；分组页新增「限制」列与「授予 plu.*」一键授权；新增**玩家级限制覆盖**（优先于分组限制，玩家页按玩家编辑，YAML 存 `player-limits.<uuid>`，数据库新增 `plu_player_limits` 表）；新增**审计日志**（`audit.log` + 后台「审计日志」页 + `GET /api/audit`），覆盖分组增删改、权限与成员变更、分组/玩家限制修改；补充 `/group limit` 游戏内查看/设置限制、玩家限制来源标注、审计页按操作者与关键字筛选及一键清空（`POST /api/audit`） |
 | **3.3.4** | 权限节点能力增强：`plugin.yml` 注册 `plu.*` 通配节点（`children: {'*': true}`），一条即授予本插件全部权限；新增 `/group perms <组名>` 列出直接节点与各层父组继承节点；权限节点增加格式校验（可选 `-` 前缀、字符集 `a-z A-Z 0-9 _ - . *`、点位置、最长 100），不合法直接拒绝；未注册节点仅提示不拦截，命令与 Web API 均返回警告；新增分组数值限制（家园数、领地数、领地半径、昵称长度），后台可在玩家 / 领地 / 昵称页点「分组限制」按分组编辑，按权重与继承解析并优先于旧权限节点，`/group perms` 之外 `/group check` 也会显示生效限制值 |
 | **3.3.3** | 权限组缺陷修复：Web API 的 `extractJsonField` 会还原 JSON 字符串转义（`\uXXXX`、`\"`、`\\` 等）并跳过值中出现的同名字段，修复带颜色码前缀 / 中文被写成 `\u0026...` 字面量的问题；YAML 分组保存改为构建完整快照后写盘并加同步，避免定时 `flush` 读到重建中的半成品；存储读取失败时保留内存中已加载的分组（不再清空在线玩家权限），`groups.yml` 解析异常不再抛出；`none` / `-` 作为保留名禁止创建分组，`/group create ... none` 按无父组处理；Web `PUT /api/groups/{name}` 先校验父组再写前缀 / 权重，父组非法不会部分生效；按 UUID 添加成员时校验玩家真实存在，避免写入幽灵成员 |
 | 3.3.2 | 完善内置权限组：`plu_groups` 新增 `parent` 列并支持多级父子组继承与循环检测（旧库启动时自动 `ALTER TABLE` 补列）；权限解析改为按权重降序、同组内子组优先于父组，高权重与子组可覆盖低权重 / 父组节点；`/group` 新增 `members`、`parent` 子命令，`create` 支持第 4 个参数指定父组，子命令 / 组名 / 玩家 / 权限节点全量 Tab 补全；分组前缀为空时回退父组前缀；改权限、改继承、`/plureload` 后对在线玩家立即重新注入权限并修复 Web 线程跨线程加权限问题；新增 `chat.enabled` / `chat.format` 聊天格式（默认关闭，支持 `{prefix}`、`{group}`、`{name}`、`{nick}`、`{display_name}`、`{message}`）；Web API 返回父组 / 子组并新增 `GET /api/groups/{name}/players`，后台支持父组编辑、成员查看 / 移除、权限搜索；修复 `extractJsonField` 空字符串解析错误 |
