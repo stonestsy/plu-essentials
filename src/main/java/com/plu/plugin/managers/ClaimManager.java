@@ -181,7 +181,21 @@ public class ClaimManager {
         return plugin.getConfig().getInt("claims.max-per-player", 2);
     }
 
+    /** 玩家生效的领地数量上限：分组限制优先，其次配置默认值。 */
+    public int maxPerPlayer(UUID uuid) {
+        Integer v = plugin.getGroupManager() != null
+                ? plugin.getGroupManager().getLimit(uuid, "claims") : null;
+        return v != null ? Math.max(0, v) : maxPerPlayer();
+    }
+
     public int maxRadius() {
         return plugin.getConfig().getInt("claims.max-radius", 16);
+    }
+
+    /** 玩家生效的领地半径上限：分组限制优先，其次配置默认值。 */
+    public int maxRadius(UUID uuid) {
+        Integer v = plugin.getGroupManager() != null
+                ? plugin.getGroupManager().getLimit(uuid, "claim-radius") : null;
+        return v != null ? Math.max(1, v) : maxRadius();
     }
 }

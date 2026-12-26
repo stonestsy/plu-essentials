@@ -45,6 +45,8 @@ public class GroupManager {
         public volatile String parent;
         /** CopyOnWriteArraySet：保留添加顺序（决定同级节点的否定优先级），且可在 Web 线程安全遍历。 */
         public final Set<String> permissions = new CopyOnWriteArraySet<>();
+        /** 分组级数值限制（键见 LIMIT_DEFS），未设置的键回退父组 / 权限节点 / 配置默认值。 */
+        public final Map<String, Integer> limits = new ConcurrentHashMap<>();
 
         public Group(String name) { this.name = name; }
     }
@@ -77,12 +79,13 @@ public class GroupManager {
 
         if (db.isEnabled()) {
             try {
-                for (Object[] r : db.query("SELECT name,prefix,weight,permissions,parent FROM " + db.getPrefix() + "groups")) {
+                for (Object[] r : db.query("SELECT name,prefix,weight,permissions,parent,limits FROM " + db.getPrefix() + "groups")) {
                     Group g = new Group(String.valueOf(r[0]).toLowerCase(Locale.ROOT));
                     g.prefix = r[1] == null ? "" : (String) r[1];
                     g.weight = Values.asInt(r[2], 0);
                     g.permissions.addAll(splitPermissions((String) r[3]));
                     g.parent = normalizeGroupName(r[4] == null ? null : String.valueOf(r[4]));
+                    parseLimits((String) r[5], g.limits);
                     loadedGroups.put(g.name, g);
                 }
                 for (Object[] r : db.query("SELECT uuid,group_name FROM " + db.getPrefix() + "player_groups")) {
@@ -107,6 +110,10 @@ public class GroupManager {
                         g.weight = gs.getInt(key + ".weight", 0);
                         g.parent = normalizeGroupName(gs.getString(key + ".parent"));
                         g.permissions.addAll(gs.getStringList(key + ".permissions"));
+                        ConfigurationSection ls = gs.getConfigurationSection(key + ".limits");
+                        if (ls != null) {
+                            for (String lk : ls.getKeys(false)) g.limits.put(lk, ls.getInt(lk));
+                        }
                         loadedGroups.put(g.name, g);
                     }
                 }
@@ -335,11 +342,49 @@ public class GroupManager {
 
     // ---------------- 权限节点 ----------------
 
+    /** 单个权限节点的最大长度。 */
+    public static final int MAX_PERMISSION_LENGTH = 100;
+
+    /**
+     * 校验权限节点格式：允许可选的 "-" 否定前缀，字符集为字母、数字、下划线、连字符、点与通配符 *。
+     * 返回 null 表示合法，否则返回中文错误说明。
+     */
+    public static String validatePermission(String permission) {
+        if (permission == null || permission.trim().isEmpty()) return "权限节点不能为空。";
+        String perm = permission.trim();
+        if (perm.length() > MAX_PERMISSION_LENGTH) {
+            return "权限节点过长（最多 " + MAX_PERMISSION_LENGTH + " 个字符）。";
+        }
+        String node = perm.startsWith("-") ? perm.substring(1).trim() : perm;
+        if (node.isEmpty()) return "权限节点不能为空。";
+        if (node.equals("*")) return null;
+        if (!node.matches("[a-zA-Z0-9_.*\\-]+")) {
+            return "权限节点只能包含字母、数字、下划线、连字符、点和通配符 *。";
+        }
+        if (node.startsWith(".") || node.endsWith(".") || node.contains("..")) {
+            return "点分隔符不能出现在开头、结尾或连续出现。";
+        }
+        return null;
+    }
+
+    /** 节点是否已在服务端注册（未知节点仍可保存，仅用于提示）。 */
+    public boolean isRegisteredPermission(String permission) {
+        if (permission == null) return false;
+        String node = permission.trim();
+        if (node.startsWith("-")) node = node.substring(1).trim();
+        if (node.isEmpty()) return false;
+        try {
+            return Bukkit.getPluginManager().getPermission(node) != null;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     public boolean addPermission(String groupName, String permission) {
         Group g = get(groupName);
         if (g == null || permission == null) return false;
+        if (validatePermission(permission) != null) return false;
         String perm = permission.trim();
-        if (perm.isEmpty()) return false;
         if (!g.permissions.add(perm)) return false;
         persistGroup(g);
         refreshAffected(g.name);
@@ -353,6 +398,108 @@ public class GroupManager {
         persistGroup(g);
         refreshAffected(g.name);
         return true;
+    }
+
+    // ---------------- 分组数值限制 ----------------
+
+    /** 限制项定义：key 用于存储与 API，page 表示在哪个后台页面编辑。 */
+    public record LimitDef(String key, String zhName, String enName, int min, int max, String page) {}
+
+    private static final List<LimitDef> LIMIT_DEFS = List.of(
+            new LimitDef("homes", "家园数量", "Home count", 0, 1000, "players"),
+            new LimitDef("claims", "领地数量", "Claim count", 0, 1000, "claims"),
+            new LimitDef("claim-radius", "领地半径", "Claim radius", 1, 64, "claims"),
+            new LimitDef("nickname-length", "昵称长度", "Nickname length", 1, 32, "nicknames"));
+
+    public List<LimitDef> getLimitDefs() { return LIMIT_DEFS; }
+
+    public LimitDef limitDef(String key) {
+        if (key == null) return null;
+        for (LimitDef d : LIMIT_DEFS) if (d.key().equals(key)) return d;
+        return null;
+    }
+
+    /** 该限制项的配置默认值（分组与权限节点都未设置时生效）。 */
+    public int defaultLimit(String key) {
+        if (key == null) return 0;
+        return switch (key) {
+            case "homes" -> plugin.getConfig().getInt("home.default-limit", 5);
+            case "claims" -> plugin.getConfig().getInt("claims.max-per-player", 2);
+            case "claim-radius" -> plugin.getConfig().getInt("claims.max-radius", 16);
+            case "nickname-length" -> plugin.getConfig().getInt("nickname.max-length", 16);
+            default -> 0;
+        };
+    }
+
+    /** 设置 / 清除某分组的限制；value 为 null 表示清除（回退继承与默认值）。 */
+    public boolean setLimit(String groupName, String key, Integer value) {
+        Group g = get(groupName);
+        LimitDef def = limitDef(key);
+        if (g == null || def == null) return false;
+        if (value == null) {
+            if (g.limits.remove(key) == null) return false;
+        } else {
+            int v = Math.max(def.min(), Math.min(def.max(), value));
+            Integer old = g.limits.put(key, v);
+            if (old != null && old == v) return false;
+        }
+        persistGroup(g);
+        refreshAffected(g.name);
+        return true;
+    }
+
+    /** 玩家生效的限制值（自身分组 → 父组 → 下一分组…），没有任何设置返回 null。 */
+    public Integer getLimit(UUID uuid, String key) {
+        if (uuid == null || key == null) return null;
+        for (Group g : orderedGroups(uuid)) {
+            Integer v = findGroupLimit(g, key);
+            if (v != null) return v;
+        }
+        return null;
+    }
+
+    private Integer findGroupLimit(Group g, String key) {
+        Integer v = g.limits.get(key);
+        if (v != null) return v;
+        Set<String> seen = new java.util.HashSet<>();
+        String parent = g.parent;
+        while (parent != null && seen.add(parent)) {
+            Group pg = groups.get(parent);
+            if (pg == null) break;
+            v = pg.limits.get(key);
+            if (v != null) return v;
+            parent = pg.parent;
+        }
+        return null;
+    }
+
+    /** 分组自身的限制（不含继承），用于后台展示。 */
+    public Map<String, Integer> getOwnLimits(String groupName) {
+        Group g = get(groupName);
+        return g == null ? Map.of() : new java.util.LinkedHashMap<>(g.limits);
+    }
+
+    static String limitsCsv(Map<String, Integer> limits) {
+        if (limits == null || limits.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, Integer> e : limits.entrySet()) {
+            if (e.getValue() == null) continue;
+            if (sb.length() > 0) sb.append(',');
+            sb.append(e.getKey()).append('=').append(e.getValue());
+        }
+        return sb.toString();
+    }
+
+    static void parseLimits(String csv, Map<String, Integer> out) {
+        if (csv == null || csv.trim().isEmpty()) return;
+        for (String part : csv.split(",")) {
+            int eq = part.indexOf('=');
+            if (eq <= 0) continue;
+            String k = part.substring(0, eq).trim();
+            try {
+                out.put(k, Integer.parseInt(part.substring(eq + 1).trim()));
+            } catch (NumberFormatException ignored) {}
+        }
     }
 
     // ---------------- 玩家分组 ----------------
@@ -581,10 +728,11 @@ public class GroupManager {
         if (db.isEnabled()) {
             try {
                 db.update("INSERT INTO " + db.getPrefix()
-                                + "groups (name,prefix,weight,permissions,parent) VALUES (?,?,?,?,?) "
+                                + "groups (name,prefix,weight,permissions,parent,limits) VALUES (?,?,?,?,?,?) "
                                 + "ON DUPLICATE KEY UPDATE prefix=VALUES(prefix),weight=VALUES(weight),"
-                                + "permissions=VALUES(permissions),parent=VALUES(parent)",
-                        g.name, g.prefix, g.weight, String.join(",", g.permissions), g.parent);
+                                + "permissions=VALUES(permissions),parent=VALUES(parent),limits=VALUES(limits)",
+                        g.name, g.prefix, g.weight, String.join(",", g.permissions), g.parent,
+                        limitsCsv(g.limits));
             } catch (Exception e) {
                 plugin.getLogger().warning("Failed to save group: " + e.getMessage());
             }
@@ -622,6 +770,9 @@ public class GroupManager {
             cfg.set(base + "weight", g.weight);
             cfg.set(base + "parent", g.parent);
             cfg.set(base + "permissions", new ArrayList<>(g.permissions));
+            for (Map.Entry<String, Integer> l : g.limits.entrySet()) {
+                cfg.set(base + "limits." + l.getKey(), l.getValue());
+            }
         }
         for (Map.Entry<UUID, Set<String>> e : playerGroups.entrySet()) {
             cfg.set("players." + e.getKey(), new ArrayList<>(e.getValue()));

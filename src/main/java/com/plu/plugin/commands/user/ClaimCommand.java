@@ -36,7 +36,7 @@ public class ClaimCommand implements CommandExecutor {
     }
 
     private void create(Player player, String[] args) {
-        int max = plugin.getClaimManager().maxPerPlayer();
+        int max = plugin.getClaimManager().maxPerPlayer(player.getUniqueId());
         if (plugin.getClaimManager().getByOwner(player.getUniqueId()).size() >= max) {
             Msg.send(player, plugin.getPrefix() + "&c你已达到领地数量上限 (" + max + ")。");
             return;
@@ -46,7 +46,7 @@ public class ClaimCommand implements CommandExecutor {
             try { radius = Integer.parseInt(args[1]); }
             catch (Exception e) { Msg.send(player, plugin.getPrefix() + "&c半径必须是数字。"); return; }
         }
-        int maxRadius = plugin.getClaimManager().maxRadius();
+        int maxRadius = plugin.getClaimManager().maxRadius(player.getUniqueId());
         if (radius < 1 || radius > maxRadius) {
             Msg.send(player, plugin.getPrefix() + "&c半径必须在 1-" + maxRadius + " 之间。");
             return;

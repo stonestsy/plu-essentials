@@ -3,7 +3,10 @@
     <template #header>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <b>领地列表 ({{ claims.length }})</b>
-        <el-button size="small" @click="load">刷新</el-button>
+        <span>
+          <el-button size="small" @click="limitsVisible = true">分组限制</el-button>
+          <el-button size="small" @click="load">刷新</el-button>
+        </span>
       </div>
     </template>
     <el-table :data="claims" stripe size="small">
@@ -23,14 +26,17 @@
       </el-table-column>
     </el-table>
   </el-card>
+  <GroupLimitsDialog v-model="limitsVisible" :keys="['claims', 'claim-radius']" />
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../api'
+import GroupLimitsDialog from '../components/GroupLimitsDialog.vue'
 
 const claims = ref([])
+const limitsVisible = ref(false)
 
 onMounted(load)
 

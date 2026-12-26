@@ -3,7 +3,10 @@
     <template #header>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <b>在线玩家 ({{ players.length }})</b>
-        <el-button size="small" @click="load">刷新</el-button>
+        <span>
+          <el-button size="small" @click="limitsVisible = true">分组限制</el-button>
+          <el-button size="small" @click="load">刷新</el-button>
+        </span>
       </div>
     </template>
     <el-table :data="players" stripe size="small" style="width:100%">
@@ -49,14 +52,17 @@
       <el-table-column prop="name" label="名称" />
     </el-table>
   </el-dialog>
+  <GroupLimitsDialog v-model="limitsVisible" :keys="['homes']" />
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../api'
+import GroupLimitsDialog from '../components/GroupLimitsDialog.vue'
 
 const players = ref([])
+const limitsVisible = ref(false)
 const invShow = ref(false)
 const invItems = ref([])
 

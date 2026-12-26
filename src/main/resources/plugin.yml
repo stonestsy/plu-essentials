@@ -275,6 +275,11 @@ commands:
     permission: plu.cmdsign.admin
 
 permissions:
+  plu.*:
+    description: 授予 PluEssentials 的全部权限（通配节点，可一键授予分组）
+    default: op
+    children:
+      '*': true
   plu.home:
     description: Allow using /home
     default: true

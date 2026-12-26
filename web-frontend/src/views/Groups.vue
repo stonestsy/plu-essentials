@@ -208,7 +208,8 @@ function openPerms(row) {
 async function addPerm() {
   const perm = permInput.value.trim()
   if (!perm) { ElMessage.warning('请输入权限节点'); return }
-  await api.post('/api/groups/' + permGroup.value + '/permissions', { permission: perm, action: 'add' })
+  const res = await api.post('/api/groups/' + permGroup.value + '/permissions', { permission: perm, action: 'add' })
+  if (res && res.warning) ElMessage.warning(res.warning)
   permInput.value = ''
   await refreshPerms()
 }

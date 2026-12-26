@@ -45,6 +45,13 @@ public class NicknameManager {
         return Math.max(1, Math.min(32, plugin.getConfig().getInt("nickname.max-length", 16)));
     }
 
+    /** 玩家生效的昵称长度上限：分组限制优先，其次配置默认值。 */
+    public int maxLength(UUID uuid) {
+        Integer v = plugin.getGroupManager() != null
+                ? plugin.getGroupManager().getLimit(uuid, "nickname-length") : null;
+        return v != null ? Math.max(1, Math.min(32, v)) : maxLength();
+    }
+
     public void load() {
         nicknames.clear();
         names.clear();
@@ -125,7 +132,7 @@ public class NicknameManager {
             persist(uuid, playerName, "");
             return true;
         }
-        if (clean.codePointCount(0, clean.length()) > maxLength()) return false;
+        if (clean.codePointCount(0, clean.length()) > maxLength(uuid)) return false;
         // 昵称内不允许出现换行，避免破坏聊天/TAB 布局
         clean = clean.replace("\n", "").replace("\r", "");
         nicknames.put(uuid, clean);

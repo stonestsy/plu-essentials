@@ -7,7 +7,7 @@
 
 ![Minecraft](https://img.shields.io/badge/Minecraft-26.1%20%7C%201.21.3%2B-62B47A?style=flat-square)
 ![Java](https://img.shields.io/badge/Java-21-orange?style=flat-square)
-![Version](https://img.shields.io/badge/version-3.3.3-blue?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.3.4-blue?style=flat-square)
 ![API](https://img.shields.io/badge/api--version-1.21-lightgrey?style=flat-square)
 ![Economy](https://img.shields.io/badge/economy-built--in-2ea44f?style=flat-square)
 ![Groups](https://img.shields.io/badge/groups-built--in-2ea44f?style=flat-square)
@@ -51,10 +51,10 @@ PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令�
 
 | 项目 | 说明 |
 |------|------|
-| 版本 | 3.3.3 |
+| 版本 | 3.3.4 |
 | 服务端 | Bukkit / Spigot / Paper **26.1.x**，兼容 **1.21.3+** |
 | Java | 21+（MC 26.1 服务端需要 Java 25） |
-| 产物 | `PluEssentials-3.3.3.jar`（约 23 MB，内含 MySQL / PostgreSQL / SQLite / MongoDB 驱动与前端资源） |
+| 产物 | `PluEssentials-3.3.4.jar`（约 23 MB，内含 MySQL / PostgreSQL / SQLite / MongoDB 驱动与前端资源） |
 | 外部依赖 | **无**（经济、权限组、Web 后台、充值、NPC 全部内置；Citizens 可选） |
 
 ---
@@ -130,7 +130,7 @@ PluEssentials 把开服常用的功能收进**单个 jar**：玩家基础指令�
 ### 2. 安装
 
 ```text
-1. 下载 PluEssentials-3.3.3.jar
+1. 下载 PluEssentials-3.3.4.jar
 2. 放入服务端 plugins/ 目录
 3. 启动服务端，自动生成 plugins/PluEssentials/ 配置与数据文件
 4. 完成 —— 经济、权限组、Web 后台开箱即用，无需安装任何前置插件
@@ -541,13 +541,15 @@ market:
 | GET | `/api/economy/{player}` | 余额、货币名与格式化文本 |
 | POST | `/api/economy/{player}/{set\|add\|remove}` | 请求体 `{"amount":100}`，返回最新余额 |
 | GET | `/api/permissions/{player}` | 主分组、分组列表、前缀、生效权限（支持离线玩家） |
-| GET | `/api/groups` | 分组列表（含父组、子组、权限节点与成员数） |
+| GET | `/api/groups` | 分组列表（含父组、子组、权限节点、限制与成员数） |
 | POST | `/api/groups` | `{"name":"vip","prefix":"&6[VIP]","weight":10,"parent":"default"}` |
 | PUT | `/api/groups/{name}` | 更新 `prefix` / `weight` / `parent`（父组非法或成环返回 400） |
 | DELETE | `/api/groups/{name}` | 删除分组 |
 | POST | `/api/groups/{name}/permissions` | `{"permission":"plu.fly","action":"add"}` |
 | GET | `/api/groups/{name}/players` | 分组成员列表（uuid、名称、是否在线） |
 | POST DELETE | `/api/groups/{name}/players/{player}` | 玩家入组 / 离组（支持玩家名或 UUID） |
+| GET | `/api/group-limits` | 限制项定义（键、范围、默认值、所属页面）与各分组的限制值 |
+| POST | `/api/group-limits` | `{"group":"vip","key":"homes","value":"10"}`，`value` 为空表示清除（回退继承） |
 | GET | `/api/homes/{player}` | 家列表与上限 |
 | GET | `/api/market` | 上架列表（含 `available` 表示经济是否可用） |
 | DELETE | `/api/market/{id}` | 删除上架 |
@@ -600,8 +602,24 @@ flowchart LR
 - 分组前缀为空时自动使用父组前缀；聊天前缀显示需开启 `chat.enabled` 并配置 `chat.format`（默认关闭，不影响原版聊天）
 - 权限通过 `PermissionAttachment` 注入；修改分组、权限、继承关系或 `/plureload` 后会**立即对在线成员重新应用**
 - `default` 组不可删除，未显式分组的玩家默认属于 `default`
-- 分组名限制：小写字母、数字、下划线、连字符，最长 32 位
+- 分组名限制：小写字母、数字、下划线、连字符，最长 32 位；`none` 与 `-` 为保留名，不能作为分组名
+- 权限节点格式校验：可选 `-` 否定前缀，其余字符限 `a-z A-Z 0-9 _ - . *`，最长 100 位，点不能出现在开头 / 结尾或连续出现（如 `plu..fly`）；不合法会被直接拒绝
+- `plu.*` 已注册为通配节点（`children: {'*': true}`），给分组添加 `plu.*` 即授予本插件全部权限；其他插件注册过的 `xxx.*` 通配同样可用
+- 未在服务端注册的节点仍可保存，但命令与后台会提示"通常不会生效"，便于排查拼写错误
 - 数据库模式下会自动为旧版本 `plu_groups` 表补齐 `parent` 列（启动日志可见 `Database migration`）
+
+### 分组限制
+
+限制按「高权重分组 → 子组 → 父组 → 权限节点 → 配置默认值」解析；后台在对应功能页点「分组限制」即可编辑每个分组（留空表示不单独设置，回退继承与默认值），修改后立即对在线玩家生效。
+
+| 键 | 含义 | 范围 | 编辑位置 | 默认值来源 |
+|----|------|------|----------|------------|
+| `homes` | 家园数量 | 0-1000 | 玩家页 | `home.default-limit` |
+| `claims` | 领地数量 | 0-1000 | 领地页 | `claims.max-per-player` |
+| `claim-radius` | 领地半径 | 1-64 | 领地页 | `claims.max-radius` |
+| `nickname-length` | 昵称长度 | 1-32 | 昵称页 | `nickname.max-length` |
+
+分组限制优先于旧的 `plu.home.limit.*` 权限节点；未设置时按原逻辑回退。`/group check <玩家>` 会显示当前生效的四个限制值。数据存储：YAML 存在 `groups.<组名>.limits`，数据库存在 `plu_groups.limits`（列自动迁移）。
 
 ### 命令
 
@@ -610,7 +628,8 @@ flowchart LR
 | `/group list` | `plu.group` | 列出所有分组（权重、前缀、父组、节点数） |
 | `/group info <组名>` | `plu.group` | 查看分组详情、继承链、子组、成员数与全部权限节点 |
 | `/group members <组名>` | `plu.group` | 查看分组成员（在线 / 离线） |
-| `/group check [玩家]` | `plu.group` | 查看玩家所属分组、主分组、继承链、生效权限数 |
+| `/group perms <组名>` | `plu.group` | 查看直接权限节点与各层父组继承来的节点 |
+| `/group check [玩家]` | `plu.group` | 查看玩家所属分组、主分组、继承链、生效权限数与各限制值 |
 | `/group create <组名> [前缀] [权重] [父组]` | `plu.group.admin` | 创建分组 |
 | `/group delete <组名>` | `plu.group.admin` | 删除分组（default 受保护，子组自动解除继承） |
 | `/group prefix <组名> [前缀]` | `plu.group.admin` | 设置前缀，留空清除（回退到父组前缀） |
@@ -629,6 +648,7 @@ flowchart LR
 /group create vip &6[VIP] 10
 /group perm vip add plu.fly
 /group perm vip add plu.home.limit.vip
+/group perm vip add plu.*          # 一键授予本插件全部权限（已注册通配节点）
 /group add Steve vip
 
 # 创建会员组并继承 VIP 权限（只额外加节点）
@@ -638,6 +658,7 @@ flowchart LR
 
 # 查看继承关系与成员
 /group info member
+/group perms member                # 直接节点 + 继承自各层父组的节点
 /group members vip
 /group check Alex
 ```
@@ -1644,7 +1665,7 @@ cd ..
 mvn clean package
 ```
 
-产物：`target/PluEssentials-3.3.3.jar`
+产物：`target/PluEssentials-3.3.4.jar`
 
 > 后端编译启用了 `-Xlint:all,-classfile`，构建输出 0 警告。
 > MySQL 驱动与 Vue 资源由 `maven-shade-plugin` 打入 jar，最终约 5.3 MB。
@@ -1826,6 +1847,7 @@ Minecraft 26.1 服务端要求 **Java 25**（`class file version 69`）。用 Ja
 
 | 版本 | 主要变化 |
 |------|----------|
+| **3.3.4** | 权限节点能力增强：`plugin.yml` 注册 `plu.*` 通配节点（`children: {'*': true}`），一条即授予本插件全部权限；新增 `/group perms <组名>` 列出直接节点与各层父组继承节点；权限节点增加格式校验（可选 `-` 前缀、字符集 `a-z A-Z 0-9 _ - . *`、点位置、最长 100），不合法直接拒绝；未注册节点仅提示不拦截，命令与 Web API 均返回警告；新增分组数值限制（家园数、领地数、领地半径、昵称长度），后台可在玩家 / 领地 / 昵称页点「分组限制」按分组编辑，按权重与继承解析并优先于旧权限节点，`/group perms` 之外 `/group check` 也会显示生效限制值 |
 | **3.3.3** | 权限组缺陷修复：Web API 的 `extractJsonField` 会还原 JSON 字符串转义（`\uXXXX`、`\"`、`\\` 等）并跳过值中出现的同名字段，修复带颜色码前缀 / 中文被写成 `\u0026...` 字面量的问题；YAML 分组保存改为构建完整快照后写盘并加同步，避免定时 `flush` 读到重建中的半成品；存储读取失败时保留内存中已加载的分组（不再清空在线玩家权限），`groups.yml` 解析异常不再抛出；`none` / `-` 作为保留名禁止创建分组，`/group create ... none` 按无父组处理；Web `PUT /api/groups/{name}` 先校验父组再写前缀 / 权重，父组非法不会部分生效；按 UUID 添加成员时校验玩家真实存在，避免写入幽灵成员 |
 | 3.3.2 | 完善内置权限组：`plu_groups` 新增 `parent` 列并支持多级父子组继承与循环检测（旧库启动时自动 `ALTER TABLE` 补列）；权限解析改为按权重降序、同组内子组优先于父组，高权重与子组可覆盖低权重 / 父组节点；`/group` 新增 `members`、`parent` 子命令，`create` 支持第 4 个参数指定父组，子命令 / 组名 / 玩家 / 权限节点全量 Tab 补全；分组前缀为空时回退父组前缀；改权限、改继承、`/plureload` 后对在线玩家立即重新注入权限并修复 Web 线程跨线程加权限问题；新增 `chat.enabled` / `chat.format` 聊天格式（默认关闭，支持 `{prefix}`、`{group}`、`{name}`、`{nick}`、`{display_name}`、`{message}`）；Web API 返回父组 / 子组并新增 `GET /api/groups/{name}/players`，后台支持父组编辑、成员查看 / 移除、权限搜索；修复 `extractJsonField` 空字符串解析错误 |
 | 3.3.1 | 扩展存储后端：`database.type` 支持 `mysql` / `postgresql` / `sqlite` / `mongodb` / `redis`（YAML 保持默认），内置 PostgreSQL / SQLite / MongoDB 驱动与轻量 Redis RESP 客户端；SQL 后端自动建表并适配 UPSERT / `INSERT OR IGNORE` / `ON CONFLICT` / 自增 ID；MongoDB 集合行存储与 Redis Hash 行存储；连接失败自动回退 YAML；新增加载完成启动横幅（控制台彩色输出 + `latest.log`，随语言切换）；修复 SQLite BIGINT 读取强转异常、`/plureload` 不重载数据库连接、禁用/非法后端状态残留等问题；同步更新中英文 README 与 `config.yml` |

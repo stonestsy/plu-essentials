@@ -1,12 +1,14 @@
 package com.plu.plugin.web;
 
 import com.plu.plugin.Main;
+import com.plu.plugin.managers.GroupManager;
 import com.plu.plugin.managers.MenuManager;
 import com.plu.plugin.managers.NpcManager;
 import com.plu.plugin.managers.RechargeManager;
 import com.plu.plugin.managers.ShortcutManager;
 import com.plu.plugin.managers.SignManager;
 import com.plu.plugin.managers.TaskManager;
+import com.plu.plugin.util.Lang;
 import com.plu.plugin.util.PlayerResolver;
 import com.plu.plugin.util.Values;
 import com.sun.net.httpserver.HttpExchange;
@@ -79,6 +81,11 @@ public class ApiRouter {
                 }
                 case "/api/plugins" -> handlePlugins(exchange);
                 case "/api/worlds" -> handleWorlds(exchange);
+                case "/api/group-limits" -> {
+                    if (method.equals("GET")) handleGroupLimits(exchange);
+                    else if (method.equals("POST")) handleGroupLimitSet(exchange);
+                    else WebServer.sendJson(exchange, 405, "{\"error\":\"method not allowed\"}");
+                }
                 default -> {
                     if (path.startsWith("/api/players/")) handlePlayerAction(exchange, parts, method);
                     else if (path.startsWith("/api/bans")) handleBans(exchange, parts, method);
@@ -595,6 +602,71 @@ public class ApiRouter {
         WebServer.sendJson(exchange, 200, Json.stringify(data));
     }
 
+    // ---------- Group limits ----------
+    /** GET /api/group-limits —— 限制项定义 + 各分组的直接设置值（供后台各功能页编辑）。 */
+    private void handleGroupLimits(HttpExchange exchange) throws IOException {
+        var gm = plugin.getGroupManager();
+        List<Map<String, Object>> defs = new ArrayList<>();
+        for (var d : gm.getLimitDefs()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("key", d.key());
+            m.put("label", Lang.pick(d.zhName(), d.enName()));
+            m.put("min", d.min());
+            m.put("max", d.max());
+            m.put("default", gm.defaultLimit(d.key()));
+            m.put("page", d.page());
+            defs.add(m);
+        }
+        List<Map<String, Object>> groups = new ArrayList<>();
+        for (var g : gm.getAll()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("name", g.name);
+            m.put("weight", g.weight);
+            m.put("parent", g.parent == null ? "" : g.parent);
+            m.put("limits", gm.getOwnLimits(g.name));
+            groups.add(m);
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("defs", defs);
+        data.put("groups", groups);
+        WebServer.sendJson(exchange, 200, Json.stringify(data));
+    }
+
+    /** POST /api/group-limits —— body: {"group":"vip","key":"homes","value":"10"}，value 为空表示清除。 */
+    private void handleGroupLimitSet(HttpExchange exchange) throws IOException {
+        var gm = plugin.getGroupManager();
+        String body = WebServer.readBody(exchange);
+        String group = extractJsonField(body, "group");
+        String key = extractJsonField(body, "key");
+        String value = extractJsonField(body, "value");
+        if (group == null || key == null) {
+            WebServer.sendJson(exchange, 400, "{\"error\":\"group and key required\"}");
+            return;
+        }
+        if (gm.get(group) == null) {
+            WebServer.sendJson(exchange, 404, "{\"error\":\"group not found\"}");
+            return;
+        }
+        if (gm.limitDef(key) == null) {
+            WebServer.sendJson(exchange, 400, "{\"error\":\"unknown limit key\"}");
+            return;
+        }
+        Integer v = null;
+        if (value != null && !value.isBlank() && !value.equalsIgnoreCase("null")) {
+            try {
+                v = Integer.parseInt(value.trim());
+            } catch (NumberFormatException e) {
+                WebServer.sendJson(exchange, 400, "{\"error\":\"value must be a number\"}");
+                return;
+            }
+        }
+        gm.setLimit(group, key, v);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("success", true);
+        result.put("limits", gm.getOwnLimits(group));
+        WebServer.sendJson(exchange, 200, Json.stringify(result));
+    }
+
     // ---------- Group management ----------
     private void handleGroups(HttpExchange exchange, String[] parts, String method) throws IOException {
         var gm = plugin.getGroupManager();
@@ -609,6 +681,7 @@ public class ApiRouter {
                 m.put("parent", g.parent == null ? "" : g.parent);
                 m.put("children", gm.getChildren(g.name));
                 m.put("permissions", new ArrayList<>(g.permissions));
+                m.put("limits", gm.getOwnLimits(g.name));
                 m.put("memberCount", gm.memberCount(g.name));
                 list.add(m);
             }
@@ -687,8 +760,22 @@ public class ApiRouter {
                 return;
             }
             boolean remove = "remove".equalsIgnoreCase(action) || "del".equalsIgnoreCase(action);
+            // 仅新增时校验格式；删除允许清理旧数据里的非法 / 未注册节点
+            if (!remove) {
+                String invalid = GroupManager.validatePermission(permission);
+                if (invalid != null) {
+                    WebServer.sendJson(exchange, 400, Json.stringify(Map.of("success", false, "error", invalid)));
+                    return;
+                }
+            }
             boolean ok = remove ? gm.removePermission(group, permission) : gm.addPermission(group, permission);
-            WebServer.sendJson(exchange, ok ? 200 : 400, Json.stringify(Map.of("success", ok)));
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("success", ok);
+            // 未注册节点仅提示，不阻止保存
+            if (ok && !remove && !gm.isRegisteredPermission(permission)) {
+                result.put("warning", "该节点未在服务端注册，通常不会生效。");
+            }
+            WebServer.sendJson(exchange, ok ? 200 : 400, Json.stringify(result));
             return;
         }
 

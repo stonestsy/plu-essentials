@@ -203,7 +203,7 @@ public final class StorageSchema {
                 str("uuid", 36), str("name", 64), dbl("balance"), big("updated")));
         add(table("groups", null, pk("name"),
                 str("name", 64), str("prefix", 64), integer("weight"), text("permissions"),
-                str("parent", 64)));
+                str("parent", 64), text("limits")));
         add(table("player_groups", null, pk("uuid", "group_name"),
                 str("uuid", 36), str("group_name", 64)));
         add(table("pay_orders", null, pk("no"),

@@ -3,7 +3,10 @@
     <template #header>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <b>中文昵称</b>
-        <el-button type="primary" size="small" @click="openSet">设置昵称</el-button>
+        <span>
+          <el-button size="small" @click="limitsVisible = true">分组限制</el-button>
+          <el-button type="primary" size="small" @click="openSet">设置昵称</el-button>
+        </span>
       </div>
     </template>
 
@@ -37,14 +40,17 @@
       <el-button type="primary" @click="save">保存</el-button>
     </template>
   </el-dialog>
+  <GroupLimitsDialog v-model="limitsVisible" :keys="['nickname-length']" />
 </template>
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../api'
+import GroupLimitsDialog from '../components/GroupLimitsDialog.vue'
 
 const list = ref([])
+const limitsVisible = ref(false)
 const visible = ref(false)
 const form = reactive({ name: '', nick: '' })
 

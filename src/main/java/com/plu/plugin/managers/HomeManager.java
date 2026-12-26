@@ -132,6 +132,10 @@ public class HomeManager {
     }
 
     public int getHomeLimit(UUID uuid) {
+        // 分组限制优先（含继承，高权重分组先命中）
+        Integer groupLimit = plugin.getGroupManager() != null
+                ? plugin.getGroupManager().getLimit(uuid, "homes") : null;
+        if (groupLimit != null) return Math.max(0, groupLimit);
         ConfigurationSection limits = plugin.getConfig().getConfigurationSection("home.limits");
         if (limits != null) {
             for (String key : limits.getKeys(false)) {

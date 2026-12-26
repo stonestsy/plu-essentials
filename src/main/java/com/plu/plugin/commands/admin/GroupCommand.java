@@ -46,6 +46,7 @@ public class GroupCommand implements CommandExecutor, TabCompleter {
             case "weight" -> weight(sender, gm, args);
             case "parent" -> parent(sender, gm, args);
             case "perm" -> perm(sender, gm, args);
+            case "perms" -> perms(sender, gm, args);
             case "add" -> addPlayer(sender, gm, args);
             case "remove" -> removePlayer(sender, gm, args);
             case "check" -> check(sender, gm, args);
@@ -243,6 +244,15 @@ public class GroupCommand implements CommandExecutor, TabCompleter {
         String group = args[1];
         String action = args[2].toLowerCase();
         String perm = args[3];
+        boolean add = action.equals("add");
+        // 仅新增时校验格式；删除允许清理旧数据里的非法 / 未注册节点
+        if (add) {
+            String invalid = GroupManager.validatePermission(perm);
+            if (invalid != null) {
+                Msg.send(sender, plugin.getPrefix() + "&c" + invalid);
+                return;
+            }
+        }
         boolean ok;
         switch (action) {
             case "add" -> ok = gm.addPermission(group, perm);
@@ -256,12 +266,56 @@ public class GroupCommand implements CommandExecutor, TabCompleter {
             Msg.send(sender, plugin.getPrefix() + "&c操作失败：分组不存在，或节点无变化。");
             return;
         }
-        boolean add = action.equals("add");
         Msg.send(sender, Lang.pick(
                 plugin.getPrefix() + (add ? "&a已为 " : "&c已从 ") + "&e" + group.toLowerCase()
                         + " &7" + (add ? "添加" : "移除") + " &f" + perm,
                 plugin.getPrefix() + (add ? "&aAdded permission &f" + perm + " &ato group &e"
                         : "&cRemoved permission &f" + perm + " &cfrom group &e") + group.toLowerCase()));
+        // 已注册节点之外仅提示，不阻止保存
+        if (add && !gm.isRegisteredPermission(perm)) {
+            Msg.send(sender, Lang.pick(
+                    "&e提示: 该节点未在服务端注册，通常不会生效（已保存）。",
+                    "&eWarning: this node is not registered on the server and likely has no effect (saved anyway)."));
+        }
+    }
+
+    /** 列出分组的直接权限节点与继承来源节点。 */
+    private void perms(CommandSender sender, GroupManager gm, String[] args) {
+        if (args.length < 2) {
+            Msg.send(sender, plugin.getPrefix() + "&c用法: /group perms <组名>");
+            return;
+        }
+        GroupManager.Group g = gm.get(args[1]);
+        if (g == null) { Msg.send(sender, plugin.getPrefix() + "&c分组不存在。"); return; }
+        List<String> chain = gm.getInheritanceChain(g.name);
+        int total = g.permissions.size();
+        for (String name : chain) {
+            GroupManager.Group pg = gm.get(name);
+            if (pg != null) total += pg.permissions.size();
+        }
+        Msg.send(sender, plugin.getPrefix() + Lang.pick(
+                "&e" + g.name + " &7权限节点 (共 &e" + total + "&7):",
+                "&e" + g.name + " &7permission nodes (total &e" + total + "&7):"));
+        sendNodeList(sender, Lang.pick("直接", "Direct"), g);
+        for (String name : chain) {
+            GroupManager.Group pg = gm.get(name);
+            if (pg != null) sendNodeList(sender, Lang.pick("继承自 ", "Inherited from ") + name, pg);
+        }
+        if (total == 0) {
+            Msg.send(sender, Lang.pick("  &8该分组及其父组没有任何权限节点。",
+                    "  &8This group and its parents have no permission nodes."));
+        }
+    }
+
+    private void sendNodeList(CommandSender sender, String label, GroupManager.Group g) {
+        if (g.permissions.isEmpty()) {
+            Msg.send(sender, "  &7" + label + ": " + Lang.pick("&8无", "&8none"));
+            return;
+        }
+        Msg.send(sender, "  &7" + label + " (&e" + g.permissions.size() + "&7):");
+        for (String perm : g.permissions) {
+            Msg.send(sender, "    &f- " + perm);
+        }
     }
 
     private void addPlayer(CommandSender sender, GroupManager gm, String[] args) {
@@ -324,6 +378,14 @@ public class GroupCommand implements CommandExecutor, TabCompleter {
         }
         int count = gm.effectivePermissions(uuid).size();
         Msg.send(sender, "  &7生效权限节点: &e" + count);
+        StringBuilder limits = new StringBuilder();
+        for (GroupManager.LimitDef d : gm.getLimitDefs()) {
+            Integer v = gm.getLimit(uuid, d.key());
+            if (limits.length() > 0) limits.append(" &7| &f");
+            limits.append(Lang.pick(d.zhName(), d.enName())).append(" &e")
+                    .append(v == null ? Lang.pick("默认", "default") : String.valueOf(v));
+        }
+        if (limits.length() > 0) Msg.send(sender, "  &7限制: &f" + limits);
         if (Bukkit.getPlayer(uuid) == null) {
             Msg.send(sender, "  &8（玩家离线，权限将在下次登录时应用）");
         }
@@ -334,6 +396,7 @@ public class GroupCommand implements CommandExecutor, TabCompleter {
         Msg.send(sender, "  &e/group list &7- 查看所有分组");
         Msg.send(sender, "  &e/group info <组名> &7- 查看分组详情与权限");
         Msg.send(sender, "  &e/group members <组名> &7- 查看分组成员");
+        Msg.send(sender, "  &e/group perms <组名> &7- 查看直接与继承的权限节点");
         Msg.send(sender, "  &e/group check [玩家] &7- 查看玩家分组与生效权限数");
         if (sender.hasPermission("plu.group.admin")) {
             Msg.send(sender, "  &e/group create <组名> [前缀] [权重] [父组] &7- 创建");
@@ -353,13 +416,13 @@ public class GroupCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         GroupManager gm = plugin.getGroupManager();
         if (args.length == 1) {
-            return filter(List.of("list", "info", "members", "check",
+            return filter(List.of("list", "info", "members", "check", "perms",
                     "create", "delete", "prefix", "weight", "parent", "perm", "add", "remove"), args[0]);
         }
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 2) {
             return switch (sub) {
-                case "info", "members", "delete", "prefix", "weight", "parent", "perm" ->
+                case "info", "members", "delete", "prefix", "weight", "parent", "perm", "perms" ->
                         filter(groupNames(gm), args[1]);
                 case "add", "remove", "check" -> filter(onlineNames(), args[1]);
                 default -> List.of();

@@ -83,7 +83,7 @@ public class NickCommand implements CommandExecutor {
             }
             if (!plugin.getNicknameManager().set(uuid, args[0], nick)) {
                 Msg.send(sender, plugin.getPrefix() + "&c昵称过长，最多 "
-                        + plugin.getNicknameManager().maxLength() + " 个字符。");
+                        + plugin.getNicknameManager().maxLength(uuid) + " 个字符。");
                 return true;
             }
             applyOnline(uuid);
@@ -99,7 +99,7 @@ public class NickCommand implements CommandExecutor {
         String nick = sanitize(sender, String.join(" ", args));
         if (!plugin.getNicknameManager().set(player.getUniqueId(), player.getName(), nick)) {
             Msg.send(sender, plugin.getPrefix() + "&c昵称过长，最多 "
-                    + plugin.getNicknameManager().maxLength() + " 个字符。");
+                    + plugin.getNicknameManager().maxLength(player.getUniqueId()) + " 个字符。");
             return true;
         }
         plugin.getNicknameManager().apply(player);
