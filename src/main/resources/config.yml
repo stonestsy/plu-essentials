@@ -63,9 +63,9 @@ whitelist:
 # The value "default" is used when no specific limit permission is set.
 home:
   default-limit: 5
-  # Example: a player with plu.home.limit.vip gets 20 homes
+  # Example: a player with plu.home.limit.member gets 20 homes
   limits:
-    vip: 20
+    member: 20
     admin: 50
 
 # TPA request timeout in seconds
@@ -91,7 +91,7 @@ kits:
         amount: 1
       - material: COOKED_BEEF
         amount: 16
-  vip:
+  premium:
     cooldown: 3600
     items:
       - material: DIAMOND_SWORD

@@ -634,7 +634,7 @@ public class ApiRouter {
         WebServer.sendJson(exchange, 200, Json.stringify(data));
     }
 
-    /** POST /api/group-limits —— body: {"group":"vip","key":"homes","value":"10"}，value 为空表示清除。 */
+    /** POST /api/group-limits —— body: {"group":"member","key":"homes","value":"10"}，value 为空表示清除。 */
     private void handleGroupLimitSet(HttpExchange exchange) throws IOException {
         var gm = plugin.getGroupManager();
         String body = WebServer.readBody(exchange);

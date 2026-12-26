@@ -198,7 +198,7 @@ whitelist:
 home:
   default-limit: 5
   limits:                  # Permission plu.home.limit.<name> maps to a limit
-    vip: 20
+    member: 20
     admin: 50
 
 # ---------- Teleport Requests ----------
@@ -218,7 +218,7 @@ kits:
       - {material: STONE_SWORD, amount: 1}
       - {material: STONE_PICKAXE, amount: 1}
       - {material: COOKED_BEEF, amount: 16}
-  vip:
+  premium:
     cooldown: 3600
     items:
       - {material: DIAMOND_SWORD, amount: 1}
@@ -541,14 +541,14 @@ Used for event giveaways, compensation, or promotions; each code can limit total
 | POST | `/api/economy/{player}/{set\|add\|remove}` | Body `{"amount":100}`; returns latest balance |
 | GET | `/api/permissions/{player}` | Primary group, group list, prefix, effective permissions (supports offline players) |
 | GET | `/api/groups` | Group list (with parents, children, permission nodes, limits and member counts) |
-| POST | `/api/groups` | `{"name":"vip","prefix":"&6[VIP]","weight":10,"parent":"default"}` |
+| POST | `/api/groups` | `{"name":"member","prefix":"&6[MEMBER]","weight":10,"parent":"default"}` |
 | PUT | `/api/groups/{name}` | Update `prefix` / `weight` / `parent` (invalid or cyclic parent returns 400) |
 | DELETE | `/api/groups/{name}` | Delete group |
 | POST | `/api/groups/{name}/permissions` | `{"permission":"plu.fly","action":"add"}` |
 | GET | `/api/groups/{name}/players` | Group members (uuid, name, online) |
 | POST DELETE | `/api/groups/{name}/players/{player}` | Add / remove player from group (name or UUID) |
 | GET | `/api/group-limits` | Limit definitions (key, range, default, page) plus each group's values |
-| POST | `/api/group-limits` | `{"group":"vip","key":"homes","value":"10"}`; empty `value` clears it (inherit) |
+| POST | `/api/group-limits` | `{"group":"member","key":"homes","value":"10"}`; empty `value` clears it (inherit) |
 | GET | `/api/player-limits/{player}` | Player overrides, effective values, **sources** (player / group name / default) and limit definitions (name or UUID) |
 | POST | `/api/player-limits/{player}` | `{"key":"homes","value":"20"}`; empty `value` removes the override |
 | GET | `/api/audit?limit=200` | Recent management actions (time, actor, action, target, detail) |
@@ -653,22 +653,22 @@ Aliases: `/groups`, `/rank`. Sub-commands, group names and permission nodes supp
 ### Example
 
 ```text
-# Create VIP group: gold prefix + weight 10
-/group create vip &6[VIP] 10
-/group perm vip add plu.fly
-/group perm vip add plu.home.limit.vip
-/group perm vip add plu.*          # grants every PluEssentials permission (registered wildcard)
-/group add Steve vip
+# Create a member group: gold prefix + weight 10
+/group create member &6[MEMBER] 10
+/group perm member add plu.fly
+/group perm member add plu.home.limit.member
+/group perm member add plu.*          # grants every PluEssentials permission (registered wildcard)
+/group add Steve member
 
-# Create a member group inheriting VIP (add only extra nodes)
-/group create member &e[MEM] 5 vip
-/group perm member add plu.kit.vip
-/group add Alex member
+# Create a staff group inheriting member (add only extra nodes)
+/group create staff &e[STAFF] 5 member
+/group perm staff add plu.kit.premium
+/group add Alex staff
 
 # Inspect inheritance and members
-/group info member
-/group perms member                # direct nodes plus nodes inherited from each parent
-/group members vip
+/group info staff
+/group perms staff                 # direct nodes plus nodes inherited from each parent
+/group members member
 /group check Alex
 ```
 
@@ -1201,8 +1201,8 @@ Menu titles, item names / lore, click commands, bound item names and lore, short
 | `{ping}` | Latency (ms) | `42` |
 | `{balance}` | Balance with currency unit, same as `/money` (`N/A` if economy disabled) | `100.00 Coins` |
 | `{balance_raw}` | Balance as a plain number (suitable for command arguments) | `100.00` |
-| `{group}` | Primary permission group name | `vip` |
-| `{prefix}` | Primary group prefix (with color codes) | `§6[VIP] ` |
+| `{group}` | Primary permission group name | `member` |
+| `{prefix}` | Primary group prefix (with color codes) | `§6[MEMBER] ` |
 | `{online}` | Current online players | `5` |
 | `{max}` | Max players | `20` |
 | `{time}` | Current time `HH:mm` | `21:30` |

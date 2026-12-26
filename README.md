@@ -198,7 +198,7 @@ whitelist:
 home:
   default-limit: 5
   limits:                  # 权限 plu.home.limit.<名称> 对应上限
-    vip: 20
+    member: 20
     admin: 50
 
 # ---------- 传送请求 ----------
@@ -218,7 +218,7 @@ kits:
       - {material: STONE_SWORD, amount: 1}
       - {material: STONE_PICKAXE, amount: 1}
       - {material: COOKED_BEEF, amount: 16}
-  vip:
+  premium:
     cooldown: 3600
     items:
       - {material: DIAMOND_SWORD, amount: 1}
@@ -542,14 +542,14 @@ market:
 | POST | `/api/economy/{player}/{set\|add\|remove}` | 请求体 `{"amount":100}`，返回最新余额 |
 | GET | `/api/permissions/{player}` | 主分组、分组列表、前缀、生效权限（支持离线玩家） |
 | GET | `/api/groups` | 分组列表（含父组、子组、权限节点、限制与成员数） |
-| POST | `/api/groups` | `{"name":"vip","prefix":"&6[VIP]","weight":10,"parent":"default"}` |
+| POST | `/api/groups` | `{"name":"member","prefix":"&6[MEMBER]","weight":10,"parent":"default"}` |
 | PUT | `/api/groups/{name}` | 更新 `prefix` / `weight` / `parent`（父组非法或成环返回 400） |
 | DELETE | `/api/groups/{name}` | 删除分组 |
 | POST | `/api/groups/{name}/permissions` | `{"permission":"plu.fly","action":"add"}` |
 | GET | `/api/groups/{name}/players` | 分组成员列表（uuid、名称、是否在线） |
 | POST DELETE | `/api/groups/{name}/players/{player}` | 玩家入组 / 离组（支持玩家名或 UUID） |
 | GET | `/api/group-limits` | 限制项定义（键、范围、默认值、所属页面）与各分组的限制值 |
-| POST | `/api/group-limits` | `{"group":"vip","key":"homes","value":"10"}`，`value` 为空表示清除（回退继承） |
+| POST | `/api/group-limits` | `{"group":"member","key":"homes","value":"10"}`，`value` 为空表示清除（回退继承） |
 | GET | `/api/player-limits/{player}` | 玩家限制覆盖、生效值、**来源**（player / 分组名 / default）与限制项定义（支持玩家名或 UUID） |
 | POST | `/api/player-limits/{player}` | `{"key":"homes","value":"20"}`，`value` 为空取消覆盖 |
 | GET | `/api/audit?limit=200` | 最近管理操作（时间、执行者、操作、对象、详情） |
@@ -654,22 +654,22 @@ flowchart LR
 ### 示例
 
 ```text
-# 创建 VIP 组：金色前缀 + 权重 10
-/group create vip &6[VIP] 10
-/group perm vip add plu.fly
-/group perm vip add plu.home.limit.vip
-/group perm vip add plu.*          # 一键授予本插件全部权限（已注册通配节点）
-/group add Steve vip
+# 创建 member 组：金色前缀 + 权重 10
+/group create member &6[MEMBER] 10
+/group perm member add plu.fly
+/group perm member add plu.home.limit.member
+/group perm member add plu.*          # 一键授予本插件全部权限（已注册通配节点）
+/group add Steve member
 
-# 创建会员组并继承 VIP 权限（只额外加节点）
-/group create member &e[MEM] 5 vip
-/group perm member add plu.kit.vip
-/group add Alex member
+# 创建 staff 组并继承 member 权限（只额外加节点）
+/group create staff &e[STAFF] 5 member
+/group perm staff add plu.kit.premium
+/group add Alex staff
 
 # 查看继承关系与成员
-/group info member
-/group perms member                # 直接节点 + 继承自各层父组的节点
-/group members vip
+/group info staff
+/group perms staff                 # 直接节点 + 继承自各层父组的节点
+/group members member
 /group check Alex
 ```
 
@@ -1202,8 +1202,8 @@ shortcuts:
 | `{ping}` | 延迟（毫秒） | `42` |
 | `{balance}` | 余额（带货币单位，同 `/money`；经济关闭时为 `N/A`） | `100.00 金币` |
 | `{balance_raw}` | 余额纯数字（适合作为命令参数） | `100.00` |
-| `{group}` | 主权限组名 | `vip` |
-| `{prefix}` | 主权限组前缀（含颜色代码） | `§6[VIP] ` |
+| `{group}` | 主权限组名 | `member` |
+| `{prefix}` | 主权限组前缀（含颜色代码） | `§6[MEMBER] ` |
 | `{online}` | 当前在线人数 | `5` |
 | `{max}` | 最大人数 | `20` |
 | `{time}` | 当前时间 `HH:mm` | `21:30` |
